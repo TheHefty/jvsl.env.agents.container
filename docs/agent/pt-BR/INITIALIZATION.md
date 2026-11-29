@@ -56,6 +56,14 @@ cadeia, e o único lugar onde um leitor futuro descobre por que o projeto tem es
 respostas que são restrições — o mapa de dados acima de tudo — viram parte do `docs/SRS.md`, o
 segundo elo.
 
+**O grilling do termo de abertura pergunta o prazo e as horas no gate do termo de abertura**: a
+duração estimada e a data que ela dá, e as horas estimadas do desenvolvedor — o esforço dele, não
+dinheiro — escritas na seção *Prazo e horas* do termo de abertura antes de ele ser acordado. São os
+números contra os quais toda emenda posterior da SRS responde, então um termo de abertura acordado
+sem eles deixa cada emenda sem nada a dizer. Um termo de abertura escrito antes desta regra fica como
+está: o agente não o migra, e a sua próxima emenda acrescenta o prazo e as horas, no gate dessa
+emenda.
+
 **Se o projeto mantém memória de longo prazo.** O `ai-memory` fica desligado a menos que o projeto
 carregue um marcador `.ai-memory.toml`, então isto é uma decisão e não um padrão — pergunte, e
 coloque na frente do usuário o suficiente para ele responder. O que compra: um handoff entre

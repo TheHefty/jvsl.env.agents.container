@@ -53,6 +53,13 @@ template](CHARTER-TEMPLATE.md) and merged `Accepted` — the first link in the c
 place a later reader finds out why the project is shaped this way. The answers that are constraints
 — the data map above all — become part of `docs/SRS.md`, the second link.
 
+**The charter grilling asks for the deadline and the hours at the charter gate**: the estimated
+duration and the date it gives, and the developer's estimated hours — their effort, not money —
+written into the charter's *Deadline and hours* section before it is agreed. They are the numbers
+every later SRS amendment answers against, so a charter agreed without them leaves each amendment
+nothing to say. A charter written before this rule is left as it is: the agent does not migrate it,
+and its next amendment adds the deadline and the hours, at that amendment's own gate.
+
 **Whether the project keeps long-term memory.** `ai-memory` is off unless the project carries an
 `.ai-memory.toml` marker, so this is a decision, not a default — ask it, and put enough in front of
 the user to answer it. What it buys: a handoff across sessions and across agent CLIs, and search

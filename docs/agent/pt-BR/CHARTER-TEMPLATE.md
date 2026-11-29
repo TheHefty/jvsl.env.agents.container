@@ -35,6 +35,19 @@ omissão: liste as coisas plausíveis que um leitor poderia supor incluídas e d
 Para quem o projeto é, quem decide o que "pronto" significa, e quem tem que ser consultado antes de
 o escopo mudar. Papéis, não só nomes — um nome sem papel anexado não diz nada ao próximo leitor.
 
+## Prazo e horas
+
+Quando o projeto deveria estar pronto, e quanto do tempo do desenvolvedor ele toma — os dois números
+sobre os quais toda emenda posterior da SRS diz o que faz, antes de ser acordada:
+
+- **Prazo** — a duração estimada, e a data que ela dá contada a partir da data do termo de abertura.
+- **Horas** — as horas estimadas do desenvolvedor ao longo dessa duração. O esforço dele, não
+  dinheiro: gasto com infraestrutura e com APIs não é registrado aqui.
+
+Os dois são estimativas, e dizer isso é o ponto: uma emenda que levaria o projeto além de qualquer
+um deles é motivo para emendar este termo de abertura antes, no seu próprio gate, não para parar de
+estimar.
+
 ## Decisões permanentes
 
 As decisões que sobrevivem a todo documento posterior e que o resto de `docs/` pressupõe:
