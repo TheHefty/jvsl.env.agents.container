@@ -31,6 +31,7 @@ check "the question is asked while grilling, before anything is written" \
     "$(awk '/^## 3\. Grill/{a=NR} /the threat model\*\*, for a story/{b=NR} /^## 4\. Propose/{c=NR} END{print (a && a<b && b<c) ? "in order" : "out of order"}' "$SKILL")" "in order"
 check "2: the story's body carries one of the two lines" "$(has '`Threat model: unchanged`, with why, or `Threat model: amended in <ref>`')" "yes"
 check "2: and the script's refusal is listed with the others" "$(has 'a story whose body does not say whether it changes the threat model')" "yes"
+check "3: a story under an epic agreed after the rule that does not answer Deadline and hours is listed too (tef.3.1)" "$(has 'a story under an epic agreed after the deadline-and-hours rule whose description does not answer it')" "yes"
 check "3: with no Security section, refinement of stories stops until the developer writes it" \
     "$(has 'Stop, and ask the developer to write it first')" "yes"
 

@@ -71,7 +71,7 @@ ${CLAUDE_PLUGIN_ROOT}/bin/refine-propose task <story-or-debt-id> "<title>" <body
 
 **A debt is like a story**: its fix is proposed as tasks under it, the debt's regression scenario playing the part a story's scenarios play.
 
-The script refuses a story outside an agreed epic, a task outside an agreed story or debt, a task with no criterion, a story with no scenario, a story whose body does not say whether it changes the threat model, and a story in a project whose SRS has no Security section. Fix what it names; a missing answer goes back to the developer.
+The script refuses a story outside an agreed epic, a task outside an agreed story or debt, a task with no criterion, a story with no scenario, a story whose body does not say whether it changes the threat model, a story in a project whose SRS has no Security section, and a story under an epic agreed after the deadline-and-hours rule whose description does not answer it with `Deadline and hours: <effect>` or `Deadline and hours: none — <why>`. Fix what it names; a missing answer goes back to the developer — the epic's answer is its SRS amendment's, never filled in here.
 
 ## 5. The developer's word
 

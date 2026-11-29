@@ -137,6 +137,36 @@ check "a project with no SRS at all is refused" "$(IN="$none" refused story e1 s
 check "3: run from below the root, the SRS is still found" "$(IN="$project/src/deep" run story e1 'a story' "$work/story" "$work/scen")" "0"
 check "a task is never refused for the SRS: stories carry the question" "$(IN="$none" run task s1 't' "$work/body" "$work/crit")" "0"
 
+# --- an epic agreed after the rule answers Deadline and hours (story tef.3, task tef.3.1)
+#
+# The rule landed with #408, merged at 2026-11-29T03:20:19Z. An epic created
+# from then on says what it does to the charter's deadline and hours in its
+# description, as one of two literal lines; one created before is not asked.
+# The ways it fails: a story proposed under an epic that never answered, so its
+# cost goes unsaid; "none" with no why, or a template's placeholder, read as an
+# answer; and every older epic refused at once, the day the rule lands.
+AFTER=2026-11-29T03:20:19Z
+item e-new epic open 2 null "" "$AFTER" "An epic. Threat model: unchanged."
+item e-none epic open 2 null "" "$AFTER" $'An epic.\n\nDeadline and hours: none — it changes documents only.'
+item e-effect epic open 2 null "" "2026-12-01T10:00:00Z" $'An epic.\n\nDeadline and hours: two weeks and 20 hours more than chartered.'
+item e-bare epic open 2 null "" "$AFTER" $'An epic.\n\nDeadline and hours: none'
+item e-placeholder epic open 2 null "" "$AFTER" $'An epic.\n\nDeadline and hours: <effect>'
+item e-why-placeholder epic open 2 null "" "$AFTER" $'An epic.\n\nDeadline and hours: none — <why>'
+item e-before epic open 2 null "" "2026-11-29T03:20:18Z" "An epic agreed a second before the rule."
+
+check "1: a story under an epic created after the rule with no answer is refused, writing nothing" \
+    "$(refused story e-new s "$work/story" "$work/scen")" "1 0"
+check "1: the refusal names the epic and the missing answer" \
+    "$(grep -c 'e-new' "$work/out") $(grep -c 'Deadline and hours: none — <why>' "$work/out")" "1 1"
+check "2: none, with why, is an answer" "$(run story e-none 'a story' "$work/story" "$work/scen")" "0"
+check "2: an effect is an answer" "$(run story e-effect 'a story' "$work/story" "$work/scen")" "0"
+check "2: none with no why is not an answer" "$(refused story e-bare s "$work/story" "$work/scen")" "1 0"
+check "2: the template's <effect> is not an answer" "$(refused story e-placeholder s "$work/story" "$work/scen")" "1 0"
+check "2: the template's <why> is not an answer" "$(refused story e-why-placeholder s "$work/story" "$work/scen")" "1 0"
+check "3: an epic created a second before the rule is not refused" "$(run story e-before 'a story' "$work/story" "$work/scen")" "0"
+check "3: nor one from long before, with no description at all" "$(run story e1 'a story' "$work/story" "$work/scen")" "0"
+check "a task is never refused for its epic's answer: stories carry it" "$(run task s1 't' "$work/body" "$work/crit")" "0"
+
 if [ "$failures" -gt 0 ]; then
     echo "refine-propose.test: $failures failure(s)"
     exit 1
