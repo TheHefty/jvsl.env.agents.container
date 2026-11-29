@@ -252,6 +252,19 @@ test('the create command is contributed, with the Agent Container prefix', () =>
   assert.match(String(create['title']), /^Agent Container: /)
 })
 
+test('Request Verification is contributed, with the Agent Container prefix (task fo3.1.2)', async () => {
+  const { REQUEST_VERIFICATION } = await import('./commands.ts')
+  const contributes = typeof real.contributes === 'object' && real.contributes !== null
+    ? (real.contributes as Record<string, unknown>)
+    : {}
+  const commands = Array.isArray(contributes['commands']) ? contributes['commands'] : []
+  const found = commands.find(
+    (c: unknown) => typeof c === 'object' && c !== null && (c as Record<string, unknown>)['command'] === REQUEST_VERIFICATION,
+  ) as Record<string, unknown> | undefined
+  assert.ok(found, JSON.stringify(commands))
+  assert.match(String(found['title']), /^Agent Container: /)
+})
+
 test('activation reaches a window with no folder, and the manifest event stays', () => {
   const events = Array.isArray(real.activationEvents) ? real.activationEvents : []
   // The panel has to exist before anybody asks for it, which no command-triggered

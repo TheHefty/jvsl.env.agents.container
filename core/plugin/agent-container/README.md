@@ -25,4 +25,6 @@ refuses in one line, saying how to turn the tracker on, when the manifest does n
 
 `bin/idea-check <IDEA.md or idea folder>` checks an idea against its contract (`ideas/README.md`), with the same file the extension bundles; the ideation container's agent runs it before an idea is marked `ready`.
 
+`verifications/request.mjs` is a verification request's contract — where a project's requests are (`requests/<owner>/<repo>/<release>.json`, the project named by its GitHub origin) and what is in them. The extension's Request Verification writes them with it; the verify skill reads them with the same file.
+
 The extension's Study view moves a topic through the tracker with `bin/study-move <slug> started|ready|published [link]`, the one script it runs: ready is the developer's word, published only once ready and with an http(s) link, and never on anything but a `study` task.
