@@ -35,6 +35,18 @@ list the plausible things a reader might assume are included and say they are no
 Who the project is for, who decides what "done" means, and who has to be consulted before scope
 changes. Roles, not names alone — a name with no role attached tells the next reader nothing.
 
+## Deadline and hours
+
+When the project should be done, and how much of the developer's time it takes — the two numbers
+every later SRS amendment says what it does to, before it is agreed:
+
+- **Deadline** — the estimated duration, and the date it gives counted from the charter's date.
+- **Hours** — the developer's estimated hours over that duration. Their own effort, not money:
+  infrastructure and API spend are not recorded here.
+
+Both are estimates, and saying so is the point: an amendment that would take the project past
+either is a reason to amend this charter first, at its own gate, not a reason to stop estimating.
+
 ## Standing decisions
 
 The decisions that outlive every later document and that the rest of `docs/` assumes:
