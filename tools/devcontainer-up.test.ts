@@ -144,10 +144,13 @@ test('a container brought up from our configuration got the machine the manifest
     const devices = (host['Devices'] as Array<{ PathOnHost?: string }> | undefined) ?? []
     assert.deepEqual(devices.map((d) => d.PathOnHost), ['/dev/fuse'])
 
-    // Docker normalises the name it was given: `--cap-add SYS_ADMIN` comes back
-    // as `CAP_SYS_ADMIN`. Asserting the form we sent would fail against a
-    // container that is in fact correct.
-    assert.deepEqual(host['CapAdd'], ['CAP_SYS_ADMIN'])
+    // Dockers disagree on how they echo the name they were given: CI's comes
+    // back with `CAP_SYS_ADMIN`, Debian's 26.1.5 in the jail with `SYS_ADMIN`
+    // as sent. Pinning either spelling fails against a container that is in
+    // fact correct on the other, so the prefix is stripped before comparing —
+    // what is asserted is the capability, not the daemon's spelling of it.
+    const capAdd = host['CapAdd'] as string[] | null
+    assert.deepEqual(capAdd?.map((cap) => cap.replace(/^CAP_/, '')), ['SYS_ADMIN'])
     // Only seccomp is echoed back. `systempaths=unconfined` is not recorded as a
     // security option at all — Docker consumes it and empties MaskedPaths and
     // ReadonlyPaths instead, which is where its effect is visible. Measured:
