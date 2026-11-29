@@ -61,6 +61,10 @@
         "title": "Agent Container: Show the Work"
       },
       {
+        "command": "jvsl.agentContainer.requestVerification",
+        "title": "Agent Container: Request Verification…"
+      },
+      {
         "command": "jvsl.agentContainer.openTopic",
         "title": "Agent Container: Open a Study Topic"
       },

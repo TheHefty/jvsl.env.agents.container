@@ -2,7 +2,7 @@ import * as vscode from 'vscode'
 
 import { showWork } from './board/board.ts'
 import { build } from './build/command.ts'
-import { SHOW_DETECTED, OPEN, CONFIGURE, BUILD, SHOW_WORK, PICK, CREATE, BRAINSTORM_COMMAND, VIEW, STUDY_VIEW, OPEN_TOPIC, REFRESH_STUDY } from './commands.ts'
+import { SHOW_DETECTED, OPEN, CONFIGURE, BUILD, SHOW_WORK, PICK, CREATE, BRAINSTORM_COMMAND, VIEW, STUDY_VIEW, OPEN_TOPIC, REFRESH_STUDY, REQUEST_VERIFICATION } from './commands.ts'
 import { brainstorm } from './brainstorm/command.ts'
 import { StudyView } from './study/study-view.ts'
 import { openTopic } from './study/study-panel.ts'
@@ -14,6 +14,7 @@ import { prepare } from './open/command.ts'
 import { HANDOVER_KEY } from './open/handover.ts'
 import { startup, watchManifest } from './open/startup.ts'
 import { SelectionView } from './view/selection-view.ts'
+import { requestVerificationCommand } from './verifications/command.ts'
 
 const CHANNEL_NAME = 'Dev Container Projects'
 
@@ -62,6 +63,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand(CONFIGURE, () => configure(write, view, context.extensionPath, extensionVersion(context))),
     vscode.commands.registerCommand(BUILD, () => build(write, view, context.extensionPath)),
     vscode.commands.registerCommand(SHOW_WORK, () => showWork(dockerFor, write, context.workspaceState)),
+    vscode.commands.registerCommand(REQUEST_VERIFICATION, () => requestVerificationCommand(write, extensionVersion(context))),
     // The Study view (story the-study-view): read-only, and the topic page's
     // one write is an attempt, through the project's own files.
     vscode.commands.registerCommand(OPEN_TOPIC, (slug: unknown) => {
