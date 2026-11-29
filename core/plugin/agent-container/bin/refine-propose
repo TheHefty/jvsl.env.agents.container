@@ -64,6 +64,32 @@ esac
 [ "$pstatus" != closed ] || refuse "Its parent $parent is closed."
 [ "$pstatus" != deferred ] && [ "$plabel" != proposed ] || refuse "Its parent $parent is itself a proposal: agree it first, so the chain is agreed in order."
 
+# An epic agreed after the rule says what it does to the charter's deadline and
+# hours (story tef.3, task tef.3.1), as one of the two literal lines RULES gives:
+# `Deadline and hours: <effect>` or `Deadline and hours: none — <why>`. Bare
+# "none", or a template's placeholder left in, is not an answer. **Only epics
+# created from the moment the rule landed** — #408, merged at RULE_SINCE — are
+# asked: an epic agreed before it was never told to answer, and refusing every
+# one of them the day the rule lands would stop refinement instead of keeping
+# it honest. bd writes created_at in UTC; its first 19 characters compare as
+# text, so a fraction of a second, if bd ever writes one, changes nothing.
+RULE_SINCE=2026-11-29T03:20:19
+if [ "$kind" = story ]; then
+    epic_answer="$(export_of | jq -r --arg id "$parent" --arg since "$RULE_SINCE" '
+        select(._type == "issue" and .id == $id)
+        | if ((.created_at // "")[0:19]) < $since then "before"
+          else ((.description // "") | split("\n") | map(capture("Deadline and hours: (?<a>.*)$").a // empty) | first // "") end' | head -n 1)"
+    if [ "$epic_answer" != before ]; then
+        epic_answer="$(sed -E 's/[[:space:]]+$//' <<<"$epic_answer")"
+        case "$epic_answer" in
+            ''|none|'none —'|'<effect>'|*'<why>'*) answered=no ;;
+            none*) [[ "$epic_answer" =~ ^none\ —\ [^[:space:]] ]] && answered=yes || answered=no ;;
+            *) answered=yes ;;
+        esac
+        [ "$answered" = yes ] || refuse "Its epic $parent was agreed after the rule and does not say what it does to the charter's deadline and hours$( [ -n "$epic_answer" ] && echo " (it says \"$epic_answer\", which is not an answer)"). Add \"Deadline and hours: <effect>\", or \"Deadline and hours: none — <why>\", to the epic's description, as its SRS amendment says it."
+    fi
+fi
+
 id="$("$BD" create "$title" -t "$type" --parent "$parent" --labels proposed --status deferred \
     --acceptance "$(cat "$acc")" --body-file "$body" --silent)" || exit 1
 [ -n "$id" ] || { echo "refine-propose: bd created nothing for \"$title\"" >&2; exit 1; }
