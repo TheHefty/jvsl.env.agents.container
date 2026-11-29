@@ -170,7 +170,12 @@ que já foi acordado.
   resto da SRS não é re-grilado.
 - **Um épico novo**: um grilling que emenda a seção de épicos da SRS, seu próprio pull request,
   acordado antes da primeira estória dele. É a coisa mais próxima de reabrir a SRS, e é
-  deliberadamente o mesmo procedimento de escrevê-la a primeira vez.
+  deliberadamente o mesmo procedimento de escrevê-la a primeira vez. A emenda diz o que o épico faz
+  com o prazo do termo de abertura e com as horas do desenvolvedor, antes do gate da SRS, numa linha
+  literal: `Deadline and hours: <effect>`, ou `Deadline and hours: none — <why>`. Ausente ou vazia não
+  é none: o silêncio não se distingue do esquecimento. Um épico cuja emenda levaria o projeto além do
+  prazo ou das horas do termo de abertura espera o termo de abertura: o termo de abertura é emendado
+  antes, no seu próprio gate, e o épico é acordado depois.
 - **Uma task nova** numa estória acordada, depois de todas as estórias da rodada acordadas: um
   grilling de task, o documento da task, seu pull
   request, o gate da task — depois o código, test-first a partir dos cenários de falha e do

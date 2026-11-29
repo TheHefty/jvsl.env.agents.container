@@ -230,6 +230,13 @@ person debugging it at three in the morning finds out why it stopped.
 - **A round of work is planned whole before any of it is built.** Every epic the user's request
   gives rise to, and every story under each with its scenarios, is agreed before the first task of
   any of them. Work found along the way is planned whole too, before its own code.
+- **An epic's SRS amendment says what it does to the charter's deadline and hours, before the SRS
+  gate.** One literal line, in English in every language because the tracker reads it:
+  `Deadline and hours: <effect>`, or `Deadline and hours: none — <why>`. Absent or empty is not
+  none, as with the threat model: silence cannot be told apart from forgetting. Each epic is cheap
+  to agree on its own, and together they are not what was chartered unless each says what it
+  costs. **An amendment that would take the project past the charter's deadline or hours waits for
+  the charter**: the charter is amended first, at its own gate, and the epic is agreed after.
 - **An epic reaches `master` whole.** Its work waits on its own branches until every task under it
   is accepted, so a release never carries half an epic. This replaced a rule that let every story
   merge straight into `master`, where release-please, cutting from whatever had landed, was one

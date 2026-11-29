@@ -84,6 +84,12 @@ unidade sobre a qual uma release é ("Trabalho tem um tema" em [Regras](RULES.md
 unidade de comportamento que interessa a uma pessoa, e cada estória ganha uma pasta sob
 `docs/PLANNING/<epico>/<estoria>/` quando é grilada.
 
+A subseção de cada épico traz, antes do gate da SRS, o que o épico faz com o prazo do termo de
+abertura e com as horas do desenvolvedor, numa linha literal — `Deadline and hours: <effect>`, ou
+`Deadline and hours: none — <why>`. Ausente ou vazia não é none: uma subseção sem a linha não foi
+perguntada. Um épico que levaria o projeto além de qualquer um deles espera o termo de abertura ser
+emendado no seu próprio gate ([Fluxo de trabalho](WORKFLOW.md)).
+
 Mantenha esta seção atual conforme épicos e estórias são adicionados — uma estória nova adiciona uma
 linha aqui no mesmo pull request que cria a pasta dela.
 
