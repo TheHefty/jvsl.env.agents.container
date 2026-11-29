@@ -171,6 +171,8 @@ jobs:
         run: bash docs/agent/story-threat-model.test.sh
       - name: the SRS template requires a Security section in three parts, each with its owner
         run: bash docs/agent/srs-security.test.sh
+      - name: an epic's SRS amendment says what it does to the charter's deadline and hours before its gate
+        run: bash docs/agent/srs-deadline-and-hours.test.sh
       - name: the charter records the deadline and the developer's hours, and the initialization asks for both
         run: bash docs/agent/charter-deadline-and-hours.test.sh
 

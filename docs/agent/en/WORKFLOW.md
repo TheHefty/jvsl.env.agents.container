@@ -163,7 +163,12 @@ not unplan what was already agreed.
   not re-grilled.
 - **A new epic**: a grilling that amends the SRS's epic section, its own pull request, agreed
   before its first story. This is the closest thing to re-opening the SRS, and it is deliberately
-  the same procedure as writing it the first time.
+  the same procedure as writing it the first time. Its amendment says what the epic does to the
+  charter's deadline and the developer's hours, before the SRS gate, in one literal line:
+  `Deadline and hours: <effect>`, or `Deadline and hours: none — <why>`. Absent or empty is not
+  none: silence cannot be told apart from forgetting. An epic whose amendment would take the project
+  past the charter's deadline or hours waits for the charter: the charter is amended first, at its
+  own gate, and the epic is agreed after.
 - **A new task** in an agreed story, once every story of the round is agreed: a task grilling, the task document, its pull request, the task
   gate — then the code, test-first from the failure scenarios and the story's `.feature`.
 

@@ -83,6 +83,12 @@ release is about ("Work has a theme" in [Rules](RULES.md)), a story is one unit 
 person cares about, and each story gets a folder under `docs/PLANNING/<epic>/<story>/` when it is
 grilled.
 
+Each epic's subsection carries, before the SRS gate, what the epic does to the charter's deadline
+and the developer's hours, as one literal line — `Deadline and hours: <effect>`, or
+`Deadline and hours: none — <why>`. Absent or empty is not none: a subsection without the line has
+not been asked the question. An epic that would take the project past either waits for the charter
+to be amended at its own gate ([Workflow](WORKFLOW.md)).
+
 Keep this section current as epics and stories are added — a new story adds a line here in the same
 pull request that creates its folder.
 

@@ -232,6 +232,13 @@ pessoa depurando às três da manhã descobre por que parou.
   épico que o pedido do usuário gera, e toda estória de cada um com seus cenários, é acordado antes
   da primeira task de qualquer um deles. Trabalho encontrado no caminho também é planejado inteiro,
   antes do próprio código.
+- **A emenda da SRS de um épico diz o que ele faz com o prazo e as horas do termo de abertura,
+  antes do gate da SRS.** Uma linha literal, em inglês em todas as línguas porque o tracker a lê:
+  `Deadline and hours: <effect>`, ou `Deadline and hours: none — <why>`. Ausente ou vazia não é none,
+  como no modelo de ameaças: o silêncio não se distingue do esquecimento. Cada épico é barato de
+  acordar sozinho, e juntos não são o que foi aberto a menos que cada um diga o que custa. **Uma
+  emenda que levaria o projeto além do prazo ou das horas do termo de abertura espera o termo de
+  abertura**: o termo de abertura é emendado antes, no seu próprio gate, e o épico é acordado depois.
 - **Um épico chega inteiro a `master`.** O trabalho dele espera nos próprios branches até toda task
   sob ele ser aceita, então uma release nunca leva meio épico. Isto substituiu uma regra que deixava
   cada estória ser mesclada direto em `master`, onde o release-please, cortando do que tivesse
