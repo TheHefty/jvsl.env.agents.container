@@ -213,14 +213,20 @@ export async function buildInTerminal(
     }
     context = translated.path
   }
-  const { command, args, input } = buildInvocation({ ...plan, context }, composed.dockerfile, where)
+  const invocation = buildInvocation({ ...plan, context }, composed.dockerfile, where)
+  if (!invocation.ok) {
+    write([`build: refused — ${invocation.message}`])
+    void vscode.window.showErrorMessage(invocation.message)
+    return 'failed'
+  }
+  const { command, args, input } = invocation
   const pty = hostProcessTerminal(command, args, { input })
   const terminal = vscode.window.createTerminal({ name: 'Agent Container: build', pty })
   terminal.show()
   write([
     `build: composed in the extension from ${plan.root}`,
     `build: ${stacks.length} stack(s): ${stacks.join(', ') || '(none)'}`,
-    `build: image ${plan.image}, context ${context}`,
+    `build: image ${plan.image}, context ${context}, release ${plan.release ?? ''}`,
   ])
 
   // **The process's end, not the terminal's closing.** The terminal stays open

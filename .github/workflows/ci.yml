@@ -616,7 +616,7 @@ jobs:
         run: |
           printf '{"packages":["tree"]}\n' > "$RUNNER_TEMP/manifest.json"
           STACK_MANIFEST="$RUNNER_TEMP/manifest.json" node tools/compose.ts > "$RUNNER_TEMP/core.Dockerfile"
-          docker build -f "$RUNNER_TEMP/core.Dockerfile" -t core-ci .
+          docker build -f "$RUNNER_TEMP/core.Dockerfile" --build-arg JVSL_RELEASE="$(jq -r .version package.json)" -t core-ci .
 
       # A successful build proves the RUN steps ran. It does not prove the
       # image declares the user a client should connect as, or that that user
@@ -686,7 +686,7 @@ jobs:
       - name: docker build core only
         run: |
           node tools/compose.ts > "$RUNNER_TEMP/core.Dockerfile"
-          docker build -f "$RUNNER_TEMP/core.Dockerfile" -t core-ci .
+          docker build -f "$RUNNER_TEMP/core.Dockerfile" --build-arg JVSL_RELEASE="$(jq -r .version package.json)" -t core-ci .
       - name: the user survives the boot, and ownership is repaired once
         # The jail check cannot pass here, for a reason that is the runner's.
         # The jail opens, and then Bun aborts under Landlock. The same image
@@ -768,7 +768,7 @@ jobs:
       - name: docker build core + ${{ matrix.stack }} (lowest listed version)
         run: |
           node tools/compose.ts "${{ matrix.stack }}" > /tmp/Dockerfile
-          docker build -f /tmp/Dockerfile -t "stack-ci-${{ matrix.stack }}" .
+          docker build -f /tmp/Dockerfile --build-arg JVSL_RELEASE="$(jq -r .version package.json)" -t "stack-ci-${{ matrix.stack }}" .
 
       # A successful `docker build` proves apt-get ran. It does not prove the
       # stack delivered what it exists to deliver — a header on the include

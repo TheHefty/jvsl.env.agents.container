@@ -201,6 +201,13 @@ export interface Compose {
   /** `docker build`'s context, which is where `core/` and `stacks/` are. */
   context: string
   image: string
+  /**
+   * The extension's version, passed to the build as `JVSL_RELEASE` and written
+   * by core to /opt/jvsl/release (fo3.2.2): the image's own record of the
+   * release that built it, which the verify skill reads. Absent when the
+   * extension's package.json cannot be read, and then the build is refused.
+   */
+  release?: string
 }
 
 /**
@@ -273,7 +280,24 @@ export function composeForProject(
   const carriedStacks = new Set(stacksAvailable(carried(extensionPath, 'stacks')))
   const stacks = Object.keys(readManifest(manifestText)).filter((key) => carriedStacks.has(key))
   const read = projectId(manifestText)
-  return composeCommand(extensionPath, root, stacks, read.ok ? read.id : undefined)
+  return { ...composeCommand(extensionPath, root, stacks, read.ok ? read.id : undefined), release: releaseOf(extensionPath) }
+}
+
+/**
+ * The extension's version from its own package.json, which ships in every
+ * .vsix and is the file `npm version` and release-please bump. Undefined when
+ * unreadable or not a string: never a guessed default, because an image that
+ * records a wrong release makes the verify skill check the wrong thing.
+ */
+function releaseOf(extensionPath: string): string | undefined {
+  const text = readOrNullAt(join(extensionPath, 'package.json'))
+  if (text === null) return undefined
+  try {
+    const version: unknown = (JSON.parse(text) as Record<string, unknown>)['version']
+    return typeof version === 'string' && version.trim() !== '' ? version : undefined
+  } catch {
+    return undefined
+  }
 }
 
 
@@ -290,9 +314,21 @@ export function buildInvocation(
   c: Compose,
   dockerfile: string,
   where: DockerHost,
-): { command: string; args: string[]; input: string } {
-  const { command, args } = dockerArgv(where, ['build', '-f', '-', '-t', c.image, c.context])
-  return { command, args, input: dockerfile }
+): { ok: true; command: string; args: string[]; input: string } | { ok: false; message: string } {
+  // **No release, no build.** Core's fragment refuses an empty JVSL_RELEASE
+  // too, but only after docker has started; this says it before, naming why.
+  if (c.release === undefined || c.release.trim() === '') {
+    return {
+      ok: false,
+      message:
+        `the extension's version could not be read from ${join(c.root, 'package.json')}, so the image ` +
+        'would not know which release built it (JVSL_RELEASE). Nothing was built: reinstall the extension.',
+    }
+  }
+  const { command, args } = dockerArgv(where, [
+    'build', '-f', '-', '-t', c.image, '--build-arg', `JVSL_RELEASE=${c.release}`, c.context,
+  ])
+  return { ok: true, command, args, input: dockerfile }
 }
 
 /**
