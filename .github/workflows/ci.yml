@@ -31,6 +31,7 @@ jobs:
     outputs:
       scope: ${{ steps.scope.outputs.scope }}
       extensions: ${{ steps.scope.outputs.extensions }}
+      image: ${{ steps.image.outputs.image }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -65,6 +66,16 @@ jobs:
           extensions="$(printf '%s\n' "$paths" | bash scripts/declares-extensions.sh)"
           echo "declares extensions: $extensions"
           echo "extensions=$extensions" >> "$GITHUB_OUTPUT"
+      - id: image
+        name: the image half, or not
+        # Into story/<…> or epic/<…> the image jobs are skipped on purpose:
+        # the pull request into master builds the image before anything reaches
+        # it, and five story pull requests at once hit ghcr.io's rate limit
+        # (task 3yc.1). scripts/image-half.sh says why every other case builds.
+        run: |
+          image="$(bash scripts/image-half.sh "${{ github.event_name }}" "${{ github.base_ref }}")"
+          echo "event ${{ github.event_name }}, base '${{ github.base_ref }}': image half $image"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
 
   # The two scripts the gate above and `ci-green` below are made of. Never
   # gated: they are seconds, and they are what makes the gating trustworthy.
@@ -134,6 +145,8 @@ jobs:
         run: bash scripts/release-please-waits-for-manual-dispatch.test.sh
       - name: every job that builds an image logs in to ghcr.io first, token on stdin, failure only warns
         run: bash scripts/ci-image-pulls-are-authenticated.test.sh
+      - name: the image is built on every way to master, and skipped only into a story or an epic
+        run: bash scripts/image-half.test.sh
 
   agent-docs:
     # The two language folders are checked against each other because a rule
@@ -589,7 +602,7 @@ jobs:
 
   core-build:
     needs: changes
-    if: needs.changes.outputs.scope != 'docs-only'
+    if: needs.changes.outputs.scope != 'docs-only' && needs.changes.outputs.image == 'yes'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -652,7 +665,7 @@ jobs:
     # multi-gigabyte tarball through the artifact store, which is not obviously
     # cheaper and is certainly less legible.
     needs: changes
-    if: needs.changes.outputs.scope != 'docs-only'
+    if: needs.changes.outputs.scope != 'docs-only' && needs.changes.outputs.image == 'yes'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -724,7 +737,7 @@ jobs:
 
   discover-stacks:
     needs: changes
-    if: needs.changes.outputs.scope != 'docs-only'
+    if: needs.changes.outputs.scope != 'docs-only' && needs.changes.outputs.image == 'yes'
     runs-on: ubuntu-latest
     outputs:
       stacks: ${{ steps.list.outputs.stacks }}
@@ -741,7 +754,7 @@ jobs:
     # on the one check branch protection requires. Its own condition cannot be
     # wrong about it.
     needs: [changes, discover-stacks]
-    if: needs.changes.outputs.scope != 'docs-only'
+    if: needs.changes.outputs.scope != 'docs-only' && needs.changes.outputs.image == 'yes'
     runs-on: ubuntu-latest
     permissions:
       contents: read

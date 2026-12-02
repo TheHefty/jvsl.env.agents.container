@@ -190,8 +190,11 @@ and refuses, naming them, while any task under the epic is not accepted.
 
 A fix does not wait for an epic: a debt's or a hotfix's branch goes straight to `master`, and the
 open epic branches take `master` in. `epic/*` and `story/*` need the protection `master` has — a
-pull request, CI, no force-push, no deletion — and the developer configures it; the extension sets
-none. Why, and what happens to an epic already half-merged when a project adopts this, is in "Work
+pull request, CI as `ci-green` reports it, no force-push, no deletion — and the developer
+configures it; the extension sets none. In the extension's own CI the image is built only for a
+pull request into `master`: into a story or an epic its jobs are skipped on purpose, and
+`ci-green` counts them green, because the pull request into `master` builds it before anything
+reaches it. Why, and what happens to an epic already half-merged when a project adopts this, is in "Work
 has a theme" in [Rules](RULES.md).
 
 The release that carries an epic's merge is the one worth naming: it is the point where the epic's
