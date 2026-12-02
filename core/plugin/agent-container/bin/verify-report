@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# The verify skill's step: verify.mjs report, in core/plugin/agent-container/verifications/
+# (task fo3.2.1). See that file for what it reads, writes and refuses.
+set -uo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+command -v node >/dev/null 2>&1 || { echo "verify-report: node is not on PATH, and verify is a Node script; it ships in the image with Node." >&2; exit 1; }
+exec node "$HERE/../verifications/verify.mjs" report "$@"

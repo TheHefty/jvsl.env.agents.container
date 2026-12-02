@@ -445,6 +445,8 @@ jobs:
         run: bash core/plugin/agent-container/bin/planning-brief.test.sh
       - name: the planning starts nothing that is not an agreed task with a done criterion
         run: bash core/plugin/agent-container/bin/planning-check.test.sh
+      - name: verify reports every scenario with its evidence, and checks nothing on another release
+        run: bash core/plugin/agent-container/bin/verify.test.sh
       - name: the planning makes an epic's and a story's branches when missing, moves none, and pushes only on the developer's word
         run: bash core/plugin/agent-container/bin/planning-branches.test.sh
       - name: the review lists what was worked on, with its criterion and its pull request
@@ -487,6 +489,8 @@ jobs:
         run: bash core/plugin/agent-container/skills/ideation-skill.test.sh
       - name: the refine skill asks whether a story changes the threat model, and the answer is the developer's
         run: bash core/plugin/agent-container/skills/refine-skill.test.sh
+      - name: the verify skill names its scripts, the report path and the three verdicts
+        run: bash core/plugin/agent-container/skills/verify-skill.test.sh
       - name: the report is kept out of git without changing a file of the project
         run: bash core/plugin/agent-container/bin/report-exclude.test.sh
       - name: a study topic is tracked once, and a rebuild never changes its status
