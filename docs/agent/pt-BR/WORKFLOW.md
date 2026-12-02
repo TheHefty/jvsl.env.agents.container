@@ -194,7 +194,9 @@ de `master`; cada um chega ao seguinte por um pull request, e a CI é gate de to
 entra por squash na sua estória, e uma estória no seu épico com o próprio título convencional. O
 épico é mesclado em `master` uma vez, quando toda task sob ele foi aceita — um merge, não um squash,
 com o corpo vazio e um título que não é convencional, para que o release-please conte cada estória
-uma vez.
+uma vez. Num projeto com tracker, `epic-merge <epic-id>` faz esse merge com a palavra do
+desenvolvedor, pelo pull request do épico, e recusa, nomeando-as, enquanto alguma task sob o épico
+não foi aceita.
 
 Um fix não espera um épico: o branch de uma dívida ou de um hotfix vai direto para `master`, e os
 branches de épico abertos incorporam `master`. `epic/*` e `story/*` precisam da proteção que
