@@ -37,7 +37,11 @@ item t-dropped task in_progress 2 '["accepted"]' "c"; meta t-dropped pr 240
 item t-nopr task in_progress 2 '["accepted"]' "c"
 item t-unaccepted task in_progress 2 null "c"; meta t-unaccepted pr 241
 item t-closed task closed 2 '["accepted"]' "c"; meta t-closed pr 242
-printf '238 MERGED\n239 OPEN\n240 CLOSED\n241 MERGED\n242 MERGED\n' > "$GH_STATES"
+# A task under a story under an epic merges into its story's branch, not into
+# master (story the-ceremonies-work-on-the-epics-branches).
+item t-story task in_progress 2 '["accepted"]' "c"; meta t-story pr 243
+item t-story-open task in_progress 2 '["accepted"]' "c"; meta t-story-open pr 244
+printf '238 MERGED\n239 OPEN\n240 CLOSED\n241 MERGED\n242 MERGED\n243 MERGED story/e/s\n244 OPEN story/e/s\n' > "$GH_STATES"
 
 run() {
     local code=0
@@ -51,7 +55,10 @@ closed() { grep -c $'^close\t'"$1"$'\t' "$BD_CALLS" || true; }
 
 check "settling everything accepted runs cleanly" "$(run)" "0"
 check "an accepted task whose PR merged is closed" "$(closed t-merged)" "1"
-check "with the PR in the reason" "$(grep -c $'^close\tt-merged\t--reason\tAccepted in review; merged in #238.$' "$BD_CALLS")" "1"
+check "with the PR and where it merged in the reason" "$(grep -c $'^close\tt-merged\t--reason\tAccepted in review; merged into master in #238.$' "$BD_CALLS")" "1"
+check "a task merged into its story's branch is closed, saying so" \
+    "$(grep -c $'^close\tt-story\t--reason\tAccepted in review; merged into story/e/s in #243.$' "$BD_CALLS")" "1"
+check "and one whose PR into the story is still open stays open" "$(closed t-story-open)" "0"
 check "an accepted task whose PR is open stays open" "$(closed t-open)" "0"
 check "and says it is waiting" "$(line t-open | grep -c 'waiting for #239')" "1"
 check "an accepted task whose PR was closed unmerged stays open" "$(closed t-dropped)" "0"
@@ -61,7 +68,7 @@ check "and says how to record it" "$(line t-nopr | grep -c 'set-metadata pr=')" 
 check "a task nobody accepted is never closed, whatever its PR" "$(closed t-unaccepted)" "0"
 check "nor named when settling everything" "$(line t-unaccepted | wc -l | tr -d ' ')" "0"
 check "a closed task is left alone" "$(closed t-closed)" "0"
-check "exactly one close in all" "$(grep -c '^close' "$BD_CALLS")" "1"
+check "exactly two closes in all" "$(grep -c '^close' "$BD_CALLS")" "2"
 
 check "naming one task settles only that one" "$(run t-open)" "0"
 check "and touches nothing else" "$(wc -l < "$BD_CALLS" | tr -d ' ')" "0"

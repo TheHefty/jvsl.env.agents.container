@@ -21,6 +21,28 @@ export_of | jq -c 'select(._type == "issue")' | jq -sr '
       "state: \(if (labels | index("accepted")) then (if $pr == null then "accepted, no pull request to wait for" else "accepted, waiting for #\($pr) to merge" end) else "in progress" end)",
       ""'
 
+# **Stories ready for their epic** (story the-ceremonies-work-on-the-epics-branches):
+# an open story under an epic with at least one task, every one of them
+# accepted — open and waiting for its merge, or closed. A task rejected in
+# refinement, dropped, or still a proposal is not part of the story's work and
+# neither holds it back nor counts. The branches are named by work.jq, as the
+# planning names them.
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+echo "## Stories ready for their epic"
+export_of | jq -c 'select(._type == "issue")' | jq -L "$HERE" -sr 'include "work";
+    (map({key: .id, value: .}) | from_entries) as $byid
+    | def labels: (.labels // []);
+      def parent: (.dependencies // []) | map(select(.type == "parent-child")) | first | .depends_on_id;
+      def counts: (labels | (index("proposed") or index("dropped")) | not) and (rejected | not);
+    [ .[] | select(.issue_type == "feature" and .status != "closed") | . as $s
+      | ({dependencies: [{type: "parent-child", depends_on_id: $s.id}]} | epic_story($byid)) as $where
+      | select($where != null)
+      | [ $byid[] | select(.issue_type == "task" and parent == $s.id and counts) ] as $tasks
+      | select(($tasks | length) > 0 and ($tasks | all(labels | index("accepted"))))
+      | "- \($s.id) story/\($where.epic)/\($where.story) into epic/\($where.epic)" ]
+    | if length == 0 then "none" else .[] end'
+echo
+
 # What closed past the review, in the window review-settle opened when the
 # review started (gh-363, task asi.4).
 BD="${REVIEW_BD:-bd}"
