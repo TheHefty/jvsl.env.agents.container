@@ -27,21 +27,57 @@ export_of | jq -c 'select(._type == "issue")' | jq -sr '
 # refinement, dropped, or still a proposal is not part of the story's work and
 # neither holds it back nor counts. The branches are named by work.jq, as the
 # planning names them.
+#
+# **And whose branch exists, here or on origin** (debt ktr, task ktr.1): the
+# check planning-branches makes, on the exact name. Stories whose work went to
+# master before epic branches existed have no branch and nothing to merge; they
+# are said apart, as waiting for verification, so they are not lost. Outside a
+# git repository nothing can be checked, and each story says so.
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-echo "## Stories ready for their epic"
-export_of | jq -c 'select(._type == "issue")' | jq -L "$HERE" -sr 'include "work";
+mapfile -t stories < <(export_of | jq -c 'select(._type == "issue")' | jq -L "$HERE" -sr 'include "work";
     (map({key: .id, value: .}) | from_entries) as $byid
     | def labels: (.labels // []);
       def parent: (.dependencies // []) | map(select(.type == "parent-child")) | first | .depends_on_id;
       def counts: (labels | (index("proposed") or index("dropped")) | not) and (rejected | not);
-    [ .[] | select(.issue_type == "feature" and .status != "closed") | . as $s
+    .[] | select(.issue_type == "feature" and .status != "closed") | . as $s
       | ({dependencies: [{type: "parent-child", depends_on_id: $s.id}]} | epic_story($byid)) as $where
       | select($where != null)
       | [ $byid[] | select(.issue_type == "task" and parent == $s.id and counts) ] as $tasks
       | select(($tasks | length) > 0 and ($tasks | all(labels | index("accepted"))))
-      | "- \($s.id) story/\($where.epic)/\($where.story) into epic/\($where.epic)" ]
-    | if length == 0 then "none" else .[] end'
+      | "\($s.id)\tstory/\($where.epic)/\($where.story)\tepic/\($where.epic)"')
+
+ready=() waiting=() unchecked=() note=""
+if [ "${#stories[@]}" -gt 0 ]; then
+    if ! git rev-parse --git-dir > /dev/null 2>&1; then
+        for line in "${stories[@]}"; do
+            IFS=$'\t' read -r id story epic <<< "$line"
+            unchecked+=("- $id $story not checked: this is not a git repository")
+        done
+    else
+        git fetch -q origin 2> /dev/null \
+            || note="note: could not fetch origin, so a branch only on origin is read as of the last fetch"
+        for line in "${stories[@]}"; do
+            IFS=$'\t' read -r id story epic <<< "$line"
+            if git show-ref -q --verify "refs/heads/$story" || git show-ref -q --verify "refs/remotes/origin/$story"; then
+                ready+=("- $id $story into $epic")
+            else
+                waiting+=("- $id its work is on master, with no branch $story here or on origin: it waits for verification")
+            fi
+        done
+    fi
+fi
+echo "## Stories ready for their epic"
+[ -z "$note" ] || echo "$note"
+if [ "${#ready[@]}" -eq 0 ]; then echo none; else printf '%s\n' "${ready[@]}"; fi
 echo
+echo "## Stories with no branch, waiting for verification"
+if [ "${#waiting[@]}" -eq 0 ]; then echo none; else printf '%s\n' "${waiting[@]}"; fi
+echo
+if [ "${#unchecked[@]}" -gt 0 ]; then
+    echo "## Stories whose branch was not checked"
+    printf '%s\n' "${unchecked[@]}"
+    echo
+fi
 
 # What closed past the review, in the window review-settle opened when the
 # review started (gh-363, task asi.4).

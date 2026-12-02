@@ -69,8 +69,11 @@ task's notes. When they ask, the agent walks through the change with them.
 `review-settle` checks with `gh`. A pull request that is open, closed without merging, or missing
 leaves the task open, and the reason is said. A `gh` that cannot answer is never read as merged.
 A task under an epic merges into its story's branch, and closes on that merge; the close says which
-branch. When every task of a story is accepted, `review-list` says the story's branch is ready to
-merge into its epic's, by a pull request opened on the developer's word.
+branch. When every task of a story is accepted and its branch exists, here or on origin,
+`review-list` says the story's branch is ready to merge into its epic's, by a pull request opened on
+the developer's word. A story whose tasks are all accepted but which has no branch — its work went
+to the default branch — is named on a line of its own, as waiting for verification, and is not
+offered to its epic.
 `review-reopen` keeps what is missing. A task that will not be done is dropped on the developer's
 yes with `review-drop`, which says why; `bd` itself refuses to close a task the review has not let
 through.
