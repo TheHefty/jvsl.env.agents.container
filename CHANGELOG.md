@@ -1,5 +1,31 @@
 # Changelog
 
+## [2.4.0](https://github.com/TheHefty/jvsl.env.agents.container/compare/v2.3.0...v2.4.0) (2026-12-02)
+
+
+### Features
+
+* a new project's charter records its deadline and the developer's hours ([#407](https://github.com/TheHefty/jvsl.env.agents.container/issues/407)) ([d31b068](https://github.com/TheHefty/jvsl.env.agents.container/commit/d31b0683d88d3f3e74c8995d2f123805874a258a))
+* a service outside the jail publishes the editor's measures ([#401](https://github.com/TheHefty/jvsl.env.agents.container/issues/401)) ([ae1f8cc](https://github.com/TheHefty/jvsl.env.agents.container/commit/ae1f8cc8b24514e3954d0f153e8a6743bf3a96de))
+* an epic's SRS amendment says what it does to the charter's deadline and hours ([#408](https://github.com/TheHefty/jvsl.env.agents.container/issues/408)) ([5220518](https://github.com/TheHefty/jvsl.env.agents.container/commit/52205187bbf6e3421cefbfee1b53e1ca0a28c2a1))
+* CI reads a pull request's scope against its own base, epic and story included ([#403](https://github.com/TheHefty/jvsl.env.agents.container/issues/403)) ([a236a82](https://github.com/TheHefty/jvsl.env.agents.container/commit/a236a82d251bac3e298b35f9d74ec031cd3059a5))
+* epic-merge merges a whole epic into master once ([#414](https://github.com/TheHefty/jvsl.env.agents.container/issues/414)) ([#418](https://github.com/TheHefty/jvsl.env.agents.container/issues/418)) ([de00fda](https://github.com/TheHefty/jvsl.env.agents.container/commit/de00fda952e9789f741e4e7b38fbb3ffd7193dc7))
+* every container binds the verification requests read-only and the reports writable ([#399](https://github.com/TheHefty/jvsl.env.agents.container/issues/399)) ([08421d0](https://github.com/TheHefty/jvsl.env.agents.container/commit/08421d08ca6f263861eaee1dcbbce4e7e71ecc2f))
+* jvsl-decisions shows what the container decided, by boot ([#415](https://github.com/TheHefty/jvsl.env.agents.container/issues/415)) ([#419](https://github.com/TheHefty/jvsl.env.agents.container/issues/419)) ([e549223](https://github.com/TheHefty/jvsl.env.agents.container/commit/e54922322fc2f31633eaf2062f7f6eaaf15171d4))
+* refine-propose refuses a story whose epic does not answer deadline and hours ([#409](https://github.com/TheHefty/jvsl.env.agents.container/issues/409)) ([280ac46](https://github.com/TheHefty/jvsl.env.agents.container/commit/280ac468526d0170d2c17155fee42f821c55ad52))
+* Request Verification writes a request for each project named ([#406](https://github.com/TheHefty/jvsl.env.agents.container/issues/406)) ([137f9f6](https://github.com/TheHefty/jvsl.env.agents.container/commit/137f9f66cc69469a81301204bb557d9fb13739f5))
+* the boot hooks and the reaper write their decisions to one log ([#400](https://github.com/TheHefty/jvsl.env.agents.container/issues/400)) ([7c124a2](https://github.com/TheHefty/jvsl.env.agents.container/commit/7c124a2ea12238384b05c55118ab1aa8d199ad1a))
+* the image records the release that built it ([#410](https://github.com/TheHefty/jvsl.env.agents.container/issues/410)) ([3b5d64a](https://github.com/TheHefty/jvsl.env.agents.container/commit/3b5d64a6a093990cdba04026d75eb0c5648c39d8))
+* the jail maps the editor's measures read-only ([#416](https://github.com/TheHefty/jvsl.env.agents.container/issues/416)) ([#420](https://github.com/TheHefty/jvsl.env.agents.container/issues/420)) ([65ef734](https://github.com/TheHefty/jvsl.env.agents.container/commit/65ef73437199f68328c28004950b4e77fc9f7e66))
+* the planning names and makes the branches a task under an epic is cut from ([#411](https://github.com/TheHefty/jvsl.env.agents.container/issues/411)) ([856da57](https://github.com/TheHefty/jvsl.env.agents.container/commit/856da57834288221f69847cb3e254dc75fe7bd77))
+* the review follows a task into its story and offers a finished story to its epic ([#412](https://github.com/TheHefty/jvsl.env.agents.container/issues/412)) ([#417](https://github.com/TheHefty/jvsl.env.agents.container/issues/417)) ([fbf656f](https://github.com/TheHefty/jvsl.env.agents.container/commit/fbf656fd0063bd28720f3b645040353c66533feb))
+* the rules make the epic the merge gate for master ([#398](https://github.com/TheHefty/jvsl.env.agents.container/issues/398)) ([a6a7b4b](https://github.com/TheHefty/jvsl.env.agents.container/commit/a6a7b4bd8dcd9d9714f793931540b48834a5cb40))
+
+
+### Bug Fixes
+
+* report-guard start and end use one allowed set ([#402](https://github.com/TheHefty/jvsl.env.agents.container/issues/402)) ([051365f](https://github.com/TheHefty/jvsl.env.agents.container/commit/051365f0cc2dab260c71e9f06f570dd42bfcea2e))
+
 ## [2.3.0](https://github.com/TheHefty/jvsl.env.agents.container/compare/v2.2.1...v2.3.0) (2026-11-25)
 
 
