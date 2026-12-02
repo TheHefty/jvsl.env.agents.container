@@ -42,6 +42,12 @@ sem bloqueio aberto e com critério de pronto. **O critério de pronto de uma ta
 `bd update <id> --claim --actor "<name>"`, em nome do desenvolvedor, tirado de `git config user.name`.
 Dentro do sandbox o bd gravaria `unknown`.
 
+**Uma task sob uma story sob um epic sai da branch da sua story.** O brief a nomeia,
+`story/<epic>/<story>`, a partir dos títulos do tracker transformados em slug, e depois do claim o
+`planning-branches` cria `epic/<epic>` a partir da branch padrão e a da story a partir dela, só quando
+não existem nem localmente nem no remoto, sem trocar a branch do desenvolvedor. Ele só as envia com
+`--push`, com a palavra do desenvolvedor. Uma task fora de um epic sai da branch padrão, como antes.
+
 O planning não escreve código.
 
 ## O bloco do fim do dia

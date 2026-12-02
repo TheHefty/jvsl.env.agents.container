@@ -66,6 +66,14 @@ bd update <id> --claim --actor "<name>"
 
 The name is `git config user.name` in the project. If that is empty, ask the developer for the name to record. Suggest they set it once with `git config user.name "<name>"` in the repository, so the tracker stops recording `unknown`.
 
+Then, for each claimed task the brief names as `cut from story/<epic>/<story>`, make its branches:
+
+```bash
+${CLAUDE_PLUGIN_ROOT}/bin/planning-branches <id>
+```
+
+It makes `epic/<epic>` from the default branch and `story/<epic>/<story>` from it, only when they exist neither here nor on the remote, and never switches the branch the developer is on. Tell the developer each line it prints. If it says something is **not pushed**, ask whether to push it: pushing is theirs to decide. Only on their yes, run it again with `--push`. A task the brief names no branch for is cut from the default branch, as before.
+
 ## 6. Stop
 
 Summarise today's plan in a few lines: what was claimed, what was sent back to refinement and why. Then stop. Building starts when the developer asks for it.

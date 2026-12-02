@@ -445,6 +445,8 @@ jobs:
         run: bash core/plugin/agent-container/bin/planning-brief.test.sh
       - name: the planning starts nothing that is not an agreed task with a done criterion
         run: bash core/plugin/agent-container/bin/planning-check.test.sh
+      - name: the planning makes an epic's and a story's branches when missing, moves none, and pushes only on the developer's word
+        run: bash core/plugin/agent-container/bin/planning-branches.test.sh
       - name: the review lists what was worked on, with its criterion and its pull request
         run: bash core/plugin/agent-container/bin/review-list.test.sh
       - name: nothing is accepted or reopened without the developer's words

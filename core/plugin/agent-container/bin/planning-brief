@@ -4,6 +4,8 @@
 #
 #   In progress           tasks being worked on
 #   Blocked               open tasks with an open blocker, naming it
+#   (each task under a story under an epic ends "— cut from story/<epic>/<story>",
+#    the branch it is worked from; planning-branches makes it when missing)
 #   Ready                 agreed, open, unblocked tasks — by priority, then by
 #                         how many items each unblocks, then oldest first; one
 #                         without a done criterion is marked, so the planning asks
@@ -38,12 +40,14 @@ bash "$HERE/journal-flush" > /dev/null 2>&1
 journal="$(mktemp)"; trap 'rm -f "$journal"' EXIT
 bash "$HERE/journal-read" > "$journal"
 
-export_of | jq -c 'select(._type == "issue")' | jq -sr --arg today "$TODAY" --slurpfile journal "$journal" '
+export_of | jq -c 'select(._type == "issue")' | jq -L "$HERE" -sr --arg today "$TODAY" --slurpfile journal "$journal" 'include "work";
     (map({key: .id, value: .status}) | from_entries) as $status
+    | (map({key: .id, value: .}) | from_entries) as $byid
     | def labels: (.labels // []);
       def open_blockers: [(.dependencies // [])[] | select(.type == "blocks") | .depends_on_id
                           | select(($status[.] // "closed") != "closed")];
-      def line: "- \(.id) P\(.priority) \(.title)";
+      def line: "- \(.id) P\(.priority) \(.title)"
+          + (epic_story($byid) | if . == null then "" else " — cut from story/\(.epic)/\(.story)" end);
     (map(select(labels | index("journal") | not))) as $work
     | ($work | map(select(.issue_type == "task"))) as $tasks
     | "## In progress",
