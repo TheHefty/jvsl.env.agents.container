@@ -4,7 +4,8 @@
 #
 # bd records each call, one per line, arguments joined by a tab, and answers
 # `create` with $BD_NEW_ID and `show` with $BD_SHOW.
-# gh answers `gh pr view <n> --json state ...` from $GH_STATES (lines `n STATE`),
+# gh answers `gh pr view <n> --json state,baseRefName` from $GH_STATES (lines
+# `n STATE [BASE]`, the base master when absent),
 # and fails with $GH_FAIL on stderr when that is set.
 
 stubs() {
@@ -32,9 +33,9 @@ SH
 #!/usr/bin/env bash
 if [ -n "${GH_FAIL:-}" ]; then echo "$GH_FAIL" >&2; exit 1; fi
 [ "$1 $2" = "pr view" ] || { echo "gh stub: unexpected $*" >&2; exit 2; }
-state="$(awk -v n="$3" '$1 == n {print $2}' "$GH_STATES")"
+read -r state base < <(awk -v n="$3" '$1 == n {print $2, ($3 == "" ? "master" : $3)}' "$GH_STATES")
 [ -n "$state" ] || { echo "GraphQL: Could not resolve to a PullRequest with the number of $3." >&2; exit 1; }
-printf '{"state":"%s"}\n' "$state"
+printf '{"state":"%s","baseRefName":"%s"}\n' "$state" "$base"
 SH
     chmod +x "$1/bd" "$1/gh"
 }
