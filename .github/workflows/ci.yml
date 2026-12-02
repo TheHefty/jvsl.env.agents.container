@@ -459,6 +459,8 @@ jobs:
         run: bash core/plugin/agent-container/bin/review-drop.test.sh
       - name: an accepted task closes when its pull request merges, and only then
         run: bash core/plugin/agent-container/bin/review-settle.test.sh
+      - name: an epic is merged into master once, whole, as a merge commit with an empty body
+        run: bash core/plugin/agent-container/bin/epic-merge.test.sh
       - name: the review names each task closed past it since the last one, once
         run: bash core/plugin/agent-container/bin/review-bypass.test.sh
       - name: the journal goes to a private repository or waits in the outbox, one entry per local day, never in the tracker

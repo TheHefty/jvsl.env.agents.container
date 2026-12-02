@@ -4,7 +4,10 @@
 # every accepted open task — so the next review or planning closes what merged
 # overnight.
 #
-# Accepting is not merging: only MERGED closes. An open PR waits, a PR closed
+# Accepting is not merging: only MERGED closes, into whichever branch the PR
+# was opened against — master, or a story's story/<epic>/<story> for a task
+# under an epic (story the-ceremonies-work-on-the-epics-branches), and the
+# close reason names it. An open PR waits, a PR closed
 # without merging is said so, a task with no PR recorded is said so, and a gh
 # that cannot answer — no network, not logged in — is never read as merged:
 # the task stays open, gh's own error is quoted, and the script exits 1.
@@ -40,15 +43,16 @@ for id in "${ids[@]}"; do
         continue
     fi
     err="$(mktemp)"
-    if ! state="$("$GH" pr view "$pr" --json state 2>"$err" | jq -r .state 2>/dev/null)" || [ -z "$state" ] || [ "$state" = null ]; then
+    if ! read -r state base < <("$GH" pr view "$pr" --json state,baseRefName 2>"$err" | jq -r '"\(.state) \(.baseRefName // "")"' 2>/dev/null) \
+        || [ -z "$state" ] || [ "$state" = null ]; then
         echo "$id: left open — could not read #$pr: $(tail -n 1 "$err")"
         rm -f "$err"; rc=1; continue
     fi
     rm -f "$err"
     case "$state" in
         MERGED)
-            "$BD" close "$id" --reason "Accepted in review; merged in #$pr." >/dev/null || { echo "$id: #$pr merged, but closing it failed"; rc=1; continue; }
-            echo "$id: closed — accepted, and #$pr merged" ;;
+            "$BD" close "$id" --reason "Accepted in review; merged into ${base:-its base} in #$pr." >/dev/null || { echo "$id: #$pr merged, but closing it failed"; rc=1; continue; }
+            echo "$id: closed — accepted, and #$pr merged into ${base:-its base}" ;;
         OPEN) echo "$id: accepted, waiting for #$pr to merge" ;;
         CLOSED) echo "$id: accepted, but #$pr was closed without merging — reopen it, or record the pull request that replaced it" ;;
         *) echo "$id: left open — #$pr is in a state this does not know: $state"; rc=1 ;;
