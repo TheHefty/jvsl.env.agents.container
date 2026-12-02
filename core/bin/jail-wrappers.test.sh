@@ -50,6 +50,9 @@ chmod +x "$work/bin/ai-jail"
 # image's, which exists in the dev container and not on a CI runner, and a test
 # that reads differently in the two is the one that passed here and failed there.
 plugin="$work/plugin"; mkdir -p "$plugin"
+# The measures folder is pinned the same way: the image's exists in a booted
+# container and not on a runner, and the cases below set their own.
+export MEASURES_DIR="$work/default-measures"; mkdir -p "$MEASURES_DIR"
 argv() {
     local agent="$1"; shift
     AGENT_PLUGIN="$plugin" env -u CLAUDE_JAILED -u CODEX_JAILED -u OPENCODE_JAILED "$@" \
@@ -110,6 +113,28 @@ done
 ln -s "$jhome" "$work/journal-link"
 check "a symlinked journal home is not mapped, and says so" \
     "$(JOURNAL_HOME="$work/journal-link" argv codex -u RUSTUP_HOME 2>&1 | grep -cx -- "$work/journal-link") $(JOURNAL_HOME="$work/journal-link" argv codex -u RUSTUP_HOME 2>&1 | grep -c 'journal home .* symlink')" "0 1"
+
+# **The editor's measures, read-only, for every agent** (story 8u9.2, task
+# 8u9.2.1; threat model T6). The folder, never the file: svc-measures replaces
+# editor.json by a rename, and a map of the file would keep the one it replaced.
+# Only the measures folder: decisions.log, beside it, stays outside the jail.
+mdir="$work/state/jvsl/measures"; mkdir -p "$mdir"
+for agent in claude codex opencode; do
+    check "$agent's sandbox maps the measures folder read-only" \
+        "$(MEASURES_DIR="$mdir" argv "$agent" -u RUSTUP_HOME 2>/dev/null | grep -A1 -x -- '--map' | grep -cx -- "$mdir")" "1"
+    check "$agent's sandbox never maps it read-write" \
+        "$(MEASURES_DIR="$mdir" argv "$agent" -u RUSTUP_HOME 2>/dev/null | grep -A1 -x -- '--rw-map' | grep -cx -- "$mdir")" "0"
+done
+check "the folder above it, with the decisions log, is not mapped" \
+    "$(MEASURES_DIR="$mdir" argv claude -u RUSTUP_HOME 2>/dev/null | grep -cx -- "$work/state/jvsl")" "0"
+out="$(MEASURES_DIR="$work/absent/measures" argv codex -u RUSTUP_HOME 2>&1)"
+check "a missing measures folder is not mapped, and the wrapper says so" \
+    "$(printf '%s\n' "$out" | grep -cx -- "$work/absent/measures") $(printf '%s\n' "$out" | grep -c "measures folder $work/absent/measures does not exist")" "0 1"
+check "and it is not created by the wrapper" "$([ -e "$work/absent" ] && echo created || echo absent)" "absent"
+ln -s "$mdir" "$work/measures-link"
+out="$(MEASURES_DIR="$work/measures-link" argv opencode -u RUSTUP_HOME 2>&1)"
+check "a symlinked measures folder is not mapped, and says so" \
+    "$(printf '%s\n' "$out" | grep -cx -- "$work/measures-link") $(printf '%s\n' "$out" | grep -c 'measures folder .* symlink')" "0 1"
 
 # A symlink at either component would make this read-only map expose a path the
 # image did not create. Refuse to build any wrapper argv in that case.
