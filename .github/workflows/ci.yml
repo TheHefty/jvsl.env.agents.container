@@ -372,6 +372,10 @@ jobs:
         run: bash core/services/svc-reaper/run.test.sh
       - name: a decision is one line in a log bounded to itself and one .1, written as abc, and never stops its caller
         run: bash core/decisions/decisions.test.sh
+      - name: the decisions are shown grouped by boot, the newest first, and inside the sandbox it says where to run it
+        run: bash core/decisions/jvsl-decisions.test.sh
+      - name: each boot marks the decisions log once, with its release, and never stops the boot
+        run: bash core/cont-init/11-boot-begins.test.sh
       - name: a Testcontainers container is reaped only when no live JVM could own it
         run: bash stacks/java/reapers/testcontainers.test.sh
       - name: a dead browser-test run is stopped by its group, and a live one or a dev server never is

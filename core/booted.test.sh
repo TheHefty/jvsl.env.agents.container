@@ -373,6 +373,9 @@ The boot hooks write it through /usr/local/lib/jvsl/decisions.sh as $USER_NAME, 
     docker exec "$NAME" grep -q ' 35-editor-extensions: ' "$decisions" \
         || fail "after a first boot, $decisions has no line from 35-editor-extensions, which decides on every \
 first boot. It holds: $(docker exec "$NAME" cat "$decisions" 2>&1 | head -5)"
+    docker exec "$NAME" grep -q ' boot: the container started (release ' "$decisions" \
+        || fail "after a boot, $decisions has no line from 11-boot-begins, which marks every boot and is \
+what jvsl-decisions groups by. It holds: $(docker exec "$NAME" cat "$decisions" 2>&1 | head -5)"
     echo "booted.test: the boot hooks wrote their decisions to $decisions, as $USER_NAME"
 else
     echo "booted.test: SKIPPED the decisions log check, not passed: $IMAGE has no 35-editor-extensions (the stand-in carries no editor hooks)"
