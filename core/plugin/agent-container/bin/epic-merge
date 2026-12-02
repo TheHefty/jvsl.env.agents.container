@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# epic-merge <epic-id>: merges an epic's branch into master, once, when every
+# task under it is accepted (story an-epic-is-merged-into-master-once-counted-
+# once). Run only on the developer's word: this is the merge into the protected
+# branch, and nothing calls it on its own.
+#
+# **Every task under the epic** is every task below it, under its stories and
+# its debts, at any depth. A draft (`proposed`), a `dropped` task and a rejected
+# proposal are not work and are not counted. One not accepted refuses the
+# merge, naming it, and so does an epic with no task at all: nothing accepted
+# is not everything accepted.
+#
+# **Through the pull request the protection requires**: the one open from
+# epic/<epic> into master, and only if there is exactly one. Merged as a merge
+# commit, with a title release-please does not read and an empty body, so each
+# story is counted once, by its own squashed commits, and the merge not again
+# (the PR's title in a body was counted twice before: #368). Checks are the
+# protection's: gh's refusal is quoted, never read as merged.
+set -uo pipefail
+
+GH="${EPIC_MERGE_GH:-gh}"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -n "${TRACKER_EXPORT:-}" ]; then export_of() { cat "$TRACKER_EXPORT"; }; else export_of() { bd export; }; fi
+fail() { echo "epic-merge: $*" >&2; exit 1; }
+
+id="${1:-}"
+[ -n "$id" ] || fail "usage: epic-merge <epic-id>. Nothing was merged."
+
+items="$(export_of | jq -c 'select(._type == "issue")' | jq -sc .)" || fail "could not read the tracker's export. Nothing was merged."
+
+verdict="$(jq -r -L "$HERE" --arg id "$id" 'include "work";
+    (map({key: .id, value: .}) | from_entries) as $byid
+    | (map(select(.dependencies != null) | . as $c | .dependencies[]
+           | select(.type == "parent-child") | {parent: .depends_on_id, child: $c.id})
+       | group_by(.parent) | map({key: .[0].parent, value: map(.child)}) | from_entries) as $kids
+    | def below: . as $p | ($kids[$p] // []) | .[] | ., below;
+    $byid[$id] as $e
+    | if $e == null then "missing"
+      elif $e.issue_type != "epic" then "not-epic \($e.issue_type)"
+      else [$id | below | $byid[.] | select(.issue_type == "task")
+            | select(((.labels // []) | (index("proposed") or index("dropped"))) | not)
+            | select(rejected | not)] as $tasks
+      | if ($tasks | length) == 0 then "empty"
+        else ($tasks | map(select((.labels // []) | index("accepted") | not))) as $not
+        | if ($not | length) > 0 then "not-accepted " + ($not | map("\(.id) \(.title)") | join("\u001f"))
+          else "ok \($e.title | slug)" end end end' <<<"$items")" || fail "could not read the epic $id from the tracker. Nothing was merged."
+
+case "$verdict" in
+    missing) fail "$id is not in the tracker. Nothing was merged." ;;
+    not-epic*) fail "$id is a ${verdict#not-epic }, not an epic: only a whole epic is merged into master. Nothing was merged." ;;
+    empty) fail "$id has no task under it, so nothing in it was accepted. Nothing was merged." ;;
+    not-accepted*)
+        list="${verdict#not-accepted }"
+        { echo "epic-merge: $id is not merged: these tasks are not accepted in review:"
+          tr '\037' '\n' <<<"$list" | sed 's/^/  /'
+          echo "Nothing was merged."; } >&2
+        exit 1 ;;
+    ok*) slug="${verdict#ok }" ;;
+    *) fail "could not judge $id: $verdict. Nothing was merged." ;;
+esac
+
+branch="epic/$slug"
+err="$(mktemp)"; trap 'rm -f "$err"' EXIT
+prs="$("$GH" pr list --head "$branch" --base master --state open --json number,headRefName,baseRefName 2>"$err")" \
+    || fail "could not list the pull requests from $branch: $(tail -n 1 "$err"). Nothing was merged."
+count="$(jq 'length' <<<"$prs" 2>/dev/null)" || fail "gh answered something that is not a list of pull requests. Nothing was merged."
+case "$count" in
+    0) fail "there is no open pull request from $branch into master; open one, and run this again. Nothing was merged." ;;
+    1) pr="$(jq -r '.[0].number' <<<"$prs")" ;;
+    *) fail "$count open pull requests come from $branch into master ($(jq -r 'map("#\(.number)") | join(", ")' <<<"$prs")); close all but one. Nothing was merged." ;;
+esac
+
+"$GH" pr merge "$pr" --merge --subject "Merge $branch into master" --body "" >/dev/null 2>"$err" \
+    || fail "#$pr was not merged: $(tail -n 1 "$err")"
+echo "epic-merge: merged $branch into master in #$pr, as a merge commit with an empty body."
