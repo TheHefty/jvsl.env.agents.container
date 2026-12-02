@@ -41,7 +41,9 @@ ${CLAUDE_PLUGIN_ROOT}/bin/review-list
 
 It lists the tasks in progress and the accepted ones still waiting for a merge. Each comes with its done criterion and its pull request. Review the ones in progress. An accepted one needs nothing more until its pull request merges. A task under an epic merges into its story's branch, `story/<epic>/<story>`, and closes on that merge as one into the default branch does.
 
-Under **Stories ready for their epic** it names each story whose tasks are all accepted, with the branch it merges and the epic's branch it merges into. Tell the developer. The story reaches its epic by a pull request, which is opened only on their word.
+Under **Stories ready for their epic** it names each story whose tasks are all accepted and whose branch exists, here or on origin, with the branch it merges and the epic's branch it merges into. Tell the developer. The story reaches its epic by a pull request, which is opened only on their word.
+
+Under **Stories with no branch, waiting for verification** it names each story whose tasks are all accepted but which has no `story/<epic>/<story>` branch: its work went to the default branch, so there is nothing to merge into the epic, and it waits to be verified at refinement. Tell the developer; do not offer it to its epic. If it lists **Stories whose branch was not checked**, say why, in its words.
 
 ## 4. For each task
 
