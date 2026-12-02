@@ -22,6 +22,20 @@ test('core alone composes, with the label last', () => {
   if (r.ok) assert.match(r.dockerfile, /\nLABEL devcontainer\.metadata='\[.*\]'\n$/)
 })
 
+test('core writes the release it was built for, and refuses to build with none', () => {
+  // fo3.2.2: core's fragment, at its end, so a new release rebuilds as little
+  // of core as it can. The build argument is the extension's version
+  // (buildInvocation); a build that does not pass it must fail, not write ''.
+  const r = compose({ root: ROOT, stacks: [] })
+  assert.ok(r.ok)
+  if (!r.ok) return
+  const arg = r.dockerfile.indexOf('\nARG JVSL_RELEASE\n')
+  assert.ok(arg > 0, 'core declares ARG JVSL_RELEASE')
+  const run = r.dockerfile.slice(arg).split('\nRUN ')[1] ?? ''
+  assert.match(run, /test -n "\$\{?JVSL_RELEASE\}?"/)
+  assert.match(run, /> \/opt\/jvsl\/release/)
+})
+
 test('a refusal is a value with the reason, never an exception the build would surface raw', () => {
   const unknown = compose({ root: ROOT, stacks: ['nosuch'] })
   assert.deepEqual(unknown, { ok: false, message: "compose-dockerfile: unknown stack 'nosuch'." })

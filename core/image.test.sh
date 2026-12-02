@@ -57,6 +57,19 @@ if echo "$metadata" | jq -e 'any(.[]; has("containerUser"))' >/dev/null 2>&1; th
 s6-overlay can drop privileges itself; declaring it stops the container booting"
 fi
 
+# --- the release that built it (fo3.2.2) ---------------------------------
+#
+# The verify skill reports the release a container is on, and reads it here.
+# Expected is the version the build was given: CORE_TEST_RELEASE, or this
+# checkout's package.json, which is what CI passes as JVSL_RELEASE.
+
+expected_release="${CORE_TEST_RELEASE:-$(jq -r .version "$(dirname "${BASH_SOURCE[0]}")/../package.json")}"
+release="$(docker run --rm --network none --entrypoint /bin/cat "$IMAGE" /opt/jvsl/release 2>/dev/null || true)"
+[ "$release" = "$expected_release" ] \
+    || fail "/opt/jvsl/release reads '$release', expected '$expected_release'. The image must record the \
+release that built it (the JVSL_RELEASE build argument), or the verify skill cannot say which release \
+a container is on"
+
 # --- the shell, from inside ----------------------------------------------
 #
 # --network none because an image test asserts what is IN the image; anything
