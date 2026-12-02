@@ -256,9 +256,16 @@ pessoa depurando às três da manhã descobre por que parou.
 - **Um fix não espera um épico.** O branch de uma dívida ou de um hotfix vai direto para `master`, e
   os branches de épico abertos incorporam `master`.
 - **`epic/*` e `story/*` precisam do que `master` tem, e o desenvolvedor configura:** pull request
-  obrigatório, CI obrigatória, sem force-push, sem exclusão. A extensão não configura proteção em
-  nenhum projeto. Sem proteção, um merge num branch de épico ou de estória é um caminho sem revisão
-  até `master`.
+  obrigatório, CI obrigatória como o `ci-green` a reporta, sem force-push, sem exclusão. A extensão
+  não configura proteção em nenhum projeto. Sem proteção, um merge num branch de épico ou de estória
+  é um caminho sem revisão até `master`.
+- **A CI da própria extensão só constrói a imagem num pull request para `master`**, e num push
+  nele. Para `epic/*` e `story/*` os jobs de imagem são pulados de propósito, e o `ci-green` conta
+  um job pulado como verde. Uma estória ou um épico só chega a `master` por um pull request para
+  ele, que constrói a imagem antes; construí-la no caminho de cada estória gastava o limite de
+  requisições do ghcr.io, e em 2026-12-02 cinco pull requests de estória abertos juntos falharam
+  nele sem nada de errado neles. Um pull request para qualquer outro branch continua construindo,
+  porque um empilhado é retargetado para `master` sem uma execução nova.
 - **Um épico já mesclado pela metade em `master` quando um projeto adota isto termina no fluxo
   antigo.** As estórias que faltam vão para `master` como antes; o próximo épico começa no próprio
   branch.

@@ -254,9 +254,16 @@ person debugging it at three in the morning finds out why it stopped.
 - **A fix does not wait for an epic.** A debt's or a hotfix's branch goes straight to `master`, and
   the open epic branches take `master` in.
 - **`epic/*` and `story/*` need what `master` has, and the developer configures it:** a pull request
-  required, CI required, no force-push, no deletion. The extension sets no protection in any
-  project. Left unprotected, a merge into an epic or a story branch is an unreviewed path into
-  `master`.
+  required, CI required as `ci-green` reports it, no force-push, no deletion. The extension sets
+  no protection in any project. Left unprotected, a merge into an epic or a story branch is an
+  unreviewed path into `master`.
+- **The extension's own CI builds the image only for a pull request into `master`**, and for a push
+  to it. Into `epic/*` and `story/*` the image jobs are skipped on purpose, and `ci-green` counts a
+  skipped job as green. A story or an epic reaches `master` only through a pull request into it,
+  which builds the image first; building it on every story's way there spent ghcr.io's rate limit,
+  and on 2026-12-02 five story pull requests opened together failed on it with nothing wrong in
+  them. A pull request into any other branch still builds, because a stacked one is retargeted to
+  `master` with no new run.
 - **An epic already half-merged into `master` when a project adopts this finishes under the old
   flow.** Its remaining stories go to `master` as before; the next epic starts on its own branch.
 

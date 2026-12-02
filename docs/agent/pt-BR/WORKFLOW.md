@@ -200,8 +200,11 @@ não foi aceita.
 
 Um fix não espera um épico: o branch de uma dívida ou de um hotfix vai direto para `master`, e os
 branches de épico abertos incorporam `master`. `epic/*` e `story/*` precisam da proteção que
-`master` tem — pull request, CI, sem force-push, sem exclusão — e o desenvolvedor configura; a
-extensão não configura nenhuma. O porquê, e o que acontece com um épico já mesclado pela metade
+`master` tem — pull request, CI como o `ci-green` a reporta, sem force-push, sem exclusão — e o
+desenvolvedor configura; a extensão não configura nenhuma. Na CI da própria extensão a imagem só é
+construída num pull request para `master`: para uma estória ou um épico os jobs dela são pulados de
+propósito, e o `ci-green` os conta como verdes, porque o pull request para `master` a constrói antes
+que algo chegue lá. O porquê, e o que acontece com um épico já mesclado pela metade
 quando um projeto adota isto, está em "Trabalho tem um tema" em [Regras](RULES.md).
 
 A release que leva o merge de um épico é a que vale nomear: é o ponto em que a frase do épico virou
