@@ -466,6 +466,43 @@ bwrap's own; a mount-point error under /usr means a toolchain path the image nev
     [[ "$readonly_out" == *"Read-only file system"* ]] \
         || fail "the jailed shared skill root was not proven read-only (ai-jail output: $readonly_out)"
     echo "booted.test: the shared image skill root is read-only inside the jail"
+
+    # **The editor's measures, through the real jail** (task 8u9.2.1, threat
+    # model T6). Readable as they are outside, a write refused as read-only, and
+    # still no process of the container's in sight: the map is one folder, not
+    # the PID namespace. Only when svc-measures published, above.
+    if docker exec "$NAME" test -f /config/.local/state/jvsl/measures/editor.json; then
+        jail_run() { docker exec -u "$USER_NAME" -e HOME=/config "$NAME" bash -c '
+            set -euo pipefail
+            source /usr/local/lib/jail-common.sh
+            ai-jail "${JAIL_COMMON_ARGS[@]}" bash -c "$1"' _ "$1"; }
+        same=no
+        for _ in 1 2 3; do
+            outside="$(docker exec "$NAME" cat /config/.local/state/jvsl/measures/editor.json)"
+            inside="$(jail_run 'cat /config/.local/state/jvsl/measures/editor.json' 2>/dev/null || true)"
+            [ "$inside" = "$outside" ] && { same=yes; break; }
+        done
+        [ "$same" = yes ] \
+            || fail "the measures read inside the jail are not the ones outside. Inside: $(printf '%s' "$inside" | head -3)"
+        write_out="$(jail_run 'touch /config/.local/state/jvsl/measures/.jail-write-probe' 2>&1 || true)"
+        docker exec "$NAME" rm -f /config/.local/state/jvsl/measures/.jail-write-probe >/dev/null 2>&1 || true
+        [[ "$write_out" == *"Read-only file system"* ]] \
+            || fail "a write into the measures folder from the jail was not refused as read-only (ai-jail output: $write_out)"
+        procs="$(jail_run 'for p in /proc/[0-9]*; do cat "$p/comm" 2>/dev/null; done' 2>/dev/null || true)"
+        printf '%s\n' "$procs" | grep -qx bash \
+            || fail "the jail's process list did not even show its own shell, so the check below proves nothing: $procs"
+        printf '%s\n' "$procs" | grep -qxE 's6-svscan|s6-supervise' \
+            && fail "the jail lists the container's own processes (s6), so the PID namespace is shared: $(printf '%s\n' "$procs" | sort -u | paste -sd' ' -)"
+        docker exec "$NAME" sh -c 'grep -qx s6-svscan /proc/1/comm' \
+            || fail "outside the jail, pid 1 is not s6-svscan, so the jail's process check above proves nothing"
+        jail_run 'cat /config/.local/state/jvsl/decisions.log' >/dev/null 2>&1 \
+            && fail "the decisions log, beside the measures folder, is readable in the jail: the map is wider than the folder"
+        echo "booted.test: inside the jail the measures read as outside, a write is refused as read-only, and no process of the container's is listed"
+    elif docker exec "$NAME" test -d /etc/s6-overlay/s6-rc.d/svc-measures; then
+        fail "the measures check above passed but $NAME has no editor.json for the jail to read"
+    else
+        echo "booted.test: SKIPPED the measures-in-the-jail check, not passed: $IMAGE has no svc-measures"
+    fi
 elif [ -n "${REQUIRE_JAIL:-}" ]; then
     fail "REQUIRE_JAIL is set but $IMAGE has no ai-jail or one of claude, codex and opencode, so the sandbox was not \
 exercised at all"
