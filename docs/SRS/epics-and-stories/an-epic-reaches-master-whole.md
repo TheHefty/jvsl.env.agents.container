@@ -133,3 +133,45 @@ Scenario: the scope is read against the pull request's base
   When CI decides its scope
   Then it is docs-only, compared against that branch and not master
 ```
+
+## Amendment of 2026-12-02: the image is built only for a pull request into master
+
+Proposed by João Lima at the refinement of 2026-12-02, from debt `3yc`. After the epic's first
+working day, five story-into-epic pull requests opened together (#417 to #421). Their stack-builds
+pulled the base image from ghcr.io about fifty times at once, and eleven failed with
+`429 Too Many Requests`. The pulls were authenticated, so the login that fixed the earlier debt
+(`dm5`) does not hold at that volume. With epic branches, a day ending with one pull request per
+story is the normal case, not the exception.
+
+**Decided by João Lima** (the grilling of 2026-12-02):
+
+- **The image half of CI runs only for a pull request into `master`**: the core and stack image
+  builds, their in-image checks and the booted tests. These are the jobs that pull from ghcr.io.
+  An epic's pull request into `master`, a debt's and a hotfix's all run it.
+- **Every other job still runs on every pull request**, into `story/*` and `epic/*` included:
+  lint, typecheck, unit, package, the `*.test.sh` jobs and the guards.
+- **The protection of `epic/*` and `story/*` requires only what runs there.** The developer
+  configures it, as before. `ci-green` already counts a deliberately skipped job as green, so it is
+  still the one check to require.
+- **What it costs:** a change that breaks the image is found at its epic's pull request into
+  `master`, after its tasks are accepted, rather than at the task's. A fix found there goes on the
+  epic's branch like any other.
+- **Considered at the grilling and not chosen:**
+  - no CI at all below `master` (task and story pull requests would merge unchecked);
+  - opening pull requests one at a time and rerunning what hits the limit (slower, and manual every
+    day);
+  - pulling the base image once per run and sharing it as an artifact (another job, and hundreds of
+    MB moved each run);
+  - retrying on 429 (slower when it happens, and no help if the limit lasts longer than the wait).
+
+**Story 4 is amended by this.** "This repository's CI runs on epic and story branches" stays true
+for every job but the image half. Its scenario that a pull request into an epic branch shows the
+same jobs as one into `master` no longer holds as written: the image jobs show there as skipped.
+The rules' line "`epic/*` and `story/*` need what `master` has … CI required" becomes "CI required,
+as `ci-green` reports it" in `RULES.md` and `WORKFLOW.md`, in both languages, in the task that makes
+the change.
+
+**Deadline and hours:** none. This repository's charter predates the rule and records neither.
+
+Threat model: unchanged. `master`, `epic/*` and `story/*` stay protected as T4 says, and an image
+change still reaches `master` only through a pull request that runs the image half.
