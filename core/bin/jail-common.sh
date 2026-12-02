@@ -134,6 +134,33 @@ else
   [ -d "$JOURNAL_HOME" ] && JAIL_COMMON_ARGS+=(--rw-map "$JOURNAL_HOME")
 fi
 
+# **The editor's measures, read-only, for every agent** (epic
+# the-agent-can-measure-the-editors-processes-and-state, task 8u9.2.1).
+# ai-jail gives the agent its own PID namespace and home, so it sees neither
+# the editor's processes nor its state, and during rjj the developer measured
+# jdt.ls, ~/.gradle and ~/.vscode-server by hand and pasted them back.
+# svc-measures publishes a fixed set of those measures outside the jail; this
+# lets the agent read them.
+#
+# **A widening, decided in the threat model (docs/SRS/security.md, T6)**, and
+# the narrowest one that works: this folder alone, read-only. Not the PID
+# namespace, which would reopen a token read with `ps`, and not ~/.gradle or
+# ~/.vscode-server, which hold extensions' stored data. decisions.log, in the
+# folder above, stays outside. The folder and not the file: svc-measures
+# replaces editor.json by a rename, and a map of the file keeps the old one.
+#
+# Not created here: svc-measures creates it on its first pass, as abc. Until
+# then, or with a symlink in its place, nothing is mapped and the wrapper says
+# so, so "no measures" in the jail is never a silence.
+MEASURES_DIR="${MEASURES_DIR:-/config/.local/state/jvsl/measures}"
+if [ -L "$MEASURES_DIR" ]; then
+  echo "jail-common: the editor's measures folder $MEASURES_DIR is a symlink, so it is not mapped; the agent cannot read the measures in this session." >&2
+elif [ -d "$MEASURES_DIR" ]; then
+  JAIL_COMMON_ARGS+=(--map "$MEASURES_DIR")
+else
+  echo "jail-common: the editor's measures folder $MEASURES_DIR does not exist yet, so it is not mapped; svc-measures creates it on its first pass, and the agent sees the measures from the next session." >&2
+fi
+
 # Codex and OpenCode discover shared skills from ~/.agents/skills. The image
 # owns this directory: 45-agent-state-dirs.sh creates its parent and
 # 46-agent-skills.sh populates it before any wrapper starts. --map is
