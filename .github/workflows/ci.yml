@@ -473,6 +473,8 @@ jobs:
         run: bash core/plugin/agent-container/bin/refine-verify.test.sh
       - name: refinement's agenda shows what waits, what cannot reach a planning yet, and what is ready
         run: bash core/plugin/agent-container/bin/refine-candidates.test.sh
+      - name: refinement closes what passed in every project it was requested for, and names what holds the rest back
+        run: bash core/plugin/agent-container/bin/refine-candidates-reports.test.sh
       - name: a study topic's guide is checked against its contract, one line per problem, never skipped
         run: bash core/plugin/agent-container/bin/study-validate.test.sh
       - name: idea-check accepts and refuses the shared examples exactly as the extension does

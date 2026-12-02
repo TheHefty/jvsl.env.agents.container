@@ -6,7 +6,10 @@
 #                                 no task ever, or only rejected ones
 #   Debts with no agreed task     the same, for debts
 #   Awaiting verification         agreed stories and debts whose tasks are done and
-#                                 none open: they wait to be verified, not for a task
+#                                 none open: they wait to be verified, not for a task;
+#                                 each with what the reports say is failed or missing
+#   Verified by the reports       those the reports showed passed everywhere: verified
+#                                 and closed here, through refine-verify
 #   Tasks with no done criterion  agreed tasks the planning would refuse
 #   Agreed and ready              what tomorrow's planning can pick
 #
@@ -17,7 +20,10 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 if [ -n "${TRACKER_EXPORT:-}" ]; then export_of() { cat "$TRACKER_EXPORT"; }; else export_of() { bd export; }; fi
 
-export_of | jq -c 'select(._type == "issue")' | jq -L "$HERE" -sr 'include "work";
+# The agenda, with the awaiting-verification items in place of their section
+# ($mode agenda), or those items alone, as JSON for settle.mjs ($mode awaiting).
+read -r -d '' PROGRAM <<'JQ'
+include "work";
     (map({key: .id, value: .status}) | from_entries) as $status
     | def labels: (.labels // []);
       def proposal: (.status == "deferred" or (labels | index("proposed")));
@@ -31,6 +37,8 @@ export_of | jq -c 'select(._type == "issue")' | jq -L "$HERE" -sr 'include "work
     | (map(select(.issue_type == "task" and .status == "closed" and (rejected | not))) | map(parent)) as $done_under
     | def waiting: (.id as $s | $with_tasks | index($s) | not);
       def done: (.id as $s | $done_under | index($s));
+      ($agreed | map(select((.issue_type == "feature" or is_debt) and waiting and done))) as $awaiting
+    | if $mode == "awaiting" then ($awaiting | map({id, title, acceptance: (.acceptance_criteria // "")})) else
       "## Awaiting agreement",
       ($live | map(select(proposal)) | .[] | line + (if parent then " — under \(parent)" else "" end)),
       "",
@@ -40,12 +48,58 @@ export_of | jq -c 'select(._type == "issue")' | jq -L "$HERE" -sr 'include "work
       "## Debts with no agreed task",
       ($agreed | map(select(is_debt and waiting and (done | not))) | .[] | line),
       "",
-      "## Awaiting verification",
-      ($agreed | map(select((.issue_type == "feature" or is_debt) and waiting and done)) | .[] | line),
-      "",
+      "@@awaiting@@",
       "## Tasks with no done criterion",
       ($agreed | map(select(.issue_type == "task" and ((.acceptance_criteria // "") | length) == 0)) | .[] | line),
       "",
       "## Agreed and ready",
       ($agreed | map(select(.issue_type == "task" and .status == "open" and ((.acceptance_criteria // "") | length) > 0 and (blocked | not)))
-       | sort_by(.priority, .created_at) | .[] | line)'
+       | sort_by(.priority, .created_at) | .[] | line)
+      end
+JQ
+
+issues="$(export_of | jq -c 'select(._type == "issue")')" || exit 1
+agenda="$(printf '%s\n' "$issues" | jq -L "$HERE" -sr --arg mode agenda "$PROGRAM")" || exit 1
+awaiting="$(printf '%s\n' "$issues" | jq -L "$HERE" -sc --arg mode awaiting "$PROGRAM")" || exit 1
+
+# Each awaiting item with what the reports say: closed through refine-verify
+# when they showed it passed everywhere, otherwise listed with what is missing.
+waiting=() verified=() notes=()
+if ! command -v node > /dev/null 2>&1; then
+    notes+=("the reports were not read: node is not on PATH, and they are read by a Node script; nothing was closed from them")
+    settled="$(jq -c '.[] | {id, title, close: false, waits: []}' <<< "$awaiting")"
+elif ! settled="$(node "$HERE/../verifications/settle.mjs" <<< "$awaiting" 2>&1)"; then
+    notes+=("the reports were not read, so nothing was closed from them: $settled")
+    settled="$(jq -c '.[] | {id, title, close: false, waits: []}' <<< "$awaiting")"
+fi
+while IFS= read -r one; do
+    [ -n "$one" ] || continue
+    note="$(jq -r '.note // empty' <<< "$one")"
+    if [ -n "$note" ]; then notes+=("$note"); continue; fi
+    id="$(jq -r .id <<< "$one")"; title="$(jq -r .title <<< "$one")"
+    if [ "$(jq -r .close <<< "$one")" = true ]; then
+        how="$(jq -r .how <<< "$one")"
+        if said="$(bash "$HERE/refine-verify" "$id" "$how" 2>&1)"; then
+            verified+=("- $id $title" "  - $how")
+        else
+            waiting+=("- $id $title" "  - passed everywhere, but was not closed: $said")
+        fi
+    else
+        waiting+=("- $id $title")
+        while IFS= read -r w; do [ -n "$w" ] && waiting+=("  - $w"); done < <(jq -r '.waits[]' <<< "$one")
+    fi
+done <<< "$settled"
+
+while IFS= read -r line; do
+    if [ "$line" = "@@awaiting@@" ]; then
+        echo "## Awaiting verification"
+        for n in "${notes[@]}"; do echo "note: $n"; done
+        for w in "${waiting[@]}"; do echo "$w"; done
+        echo
+        echo "## Verified by the reports"
+        for v in "${verified[@]}"; do echo "$v"; done
+        echo
+    else
+        printf '%s\n' "$line"
+    fi
+done <<< "$agenda"
