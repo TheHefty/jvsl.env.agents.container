@@ -453,6 +453,12 @@ RUN chmod +x /custom-cont-init.d/30-editor-leftovers.sh
 # 36-editor-settings and the reaper, so what each decided is one line in
 # /config/.local/state/jvsl/decisions.log, bounded to it and one .1.
 COPY core/decisions/decisions.sh /usr/local/lib/jvsl/decisions.sh
+# jvsl-decisions shows that log grouped by boot, the newest first, and inside the
+# agent's sandbox, which does not map it, says so (task djy.2.1). Each boot
+# begins its group with the line 11-boot-begins writes, with the image's release.
+COPY core/decisions/jvsl-decisions.sh /usr/local/bin/jvsl-decisions
+COPY core/cont-init/11-boot-begins.sh /custom-cont-init.d/11-boot-begins.sh
+RUN chmod +x /usr/local/bin/jvsl-decisions /custom-cont-init.d/11-boot-begins.sh
 COPY core/cont-init/35-editor-extensions.sh /custom-cont-init.d/35-editor-extensions.sh
 RUN chmod +x /custom-cont-init.d/35-editor-extensions.sh
 
