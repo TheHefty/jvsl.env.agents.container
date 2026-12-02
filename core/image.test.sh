@@ -455,6 +455,16 @@ case "$md_check" in
 from PATH (FR-127); core/Dockerfile.frag must install core/bin/check-md-size.sh at /usr/local/bin/check-md-size" ;;
 esac
 
+# **jvsl-decisions is on PATH** (task djy.2.1): the developer reads what the
+# boot hooks decided with it, in a terminal of the container.
+decisions_cmd="$(docker run --rm --network none --entrypoint /bin/bash "$IMAGE" -c \
+    'DECISIONS_LOG=/nonexistent/decisions.log jvsl-decisions 2>&1' || true)"
+case "$decisions_cmd" in
+    *"no decisions recorded yet"*) ;;
+    *) fail "jvsl-decisions does not run in $IMAGE: '$decisions_cmd'. core/Dockerfile.frag must install \
+core/decisions/jvsl-decisions.sh at /usr/local/bin/jvsl-decisions" ;;
+esac
+
 # **A browser a project downloads finds every library it loads** (issue #154,
 # debt the-image-carries-none-of-chromes-libraries). kotodori's WebdriverIO
 # suite was green in the template's image and failed on every spec in this
