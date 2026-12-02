@@ -64,6 +64,10 @@ A command on the container's `PATH` prints the decisions log, newest boot first,
 from inside the jail, where the log is not mapped, it says so and where to run it instead. Threat
 model: unchanged — it reads a file outside the sandbox.
 
+The command is `jvsl-decisions` (task djy.2.1). A boot is where `11-boot-begins` writes its line,
+`boot: the container started (release <x>)`: without it the log had no boundary between boots,
+since `35-editor-extensions` writes only when something changed.
+
 ```gherkin
 Scenario: the developer reads the decisions
   Given decisions recorded over two boots
