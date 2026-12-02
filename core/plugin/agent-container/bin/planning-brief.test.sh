@@ -76,19 +76,40 @@ item t-nocrit task open 2 null "" 2026-10-04T00:00:00Z
 item d1 bug open 2 '["defect"]'
 item t-debt task open 4 null "c" 2026-10-05T00:00:00Z
 dep t-debt d1 parent-child
+# A task under a story under an epic is cut from the story's branch (story
+# the-ceremonies-work-on-the-epics-branches). Titles are the tracker's slugs.
+retitle() { local tmp; tmp="$(mktemp)"; jq -c --arg id "$1" --arg t "$2" 'if .id == $id then .title = $t else . end' "$EXPORT" > "$tmp" && mv "$tmp" "$EXPORT"; }
+item e1 epic open 2
+retitle e1 an-epic
+item s-e feature open 2 null "Scenario: y"
+retitle s-e a-story
+dep s-e e1 parent-child
+item t-epic task open 4 null "c" 2026-10-06T00:00:00Z
+dep t-epic s-e parent-child
+item s-words feature open 2
+retitle s-words "One command, shows what it decided"
+dep s-words e1 parent-child
+item t-words task in_progress 4 null "c"
+dep t-words s-words parent-child
 
-check "in progress lists what is being worked on" "$(section 'In progress')" "t-going"
+check "in progress lists what is being worked on" "$(section 'In progress')" "t-going t-words"
 check "a blocked task is never offered as ready" "$(section Ready | tr ' ' '\n' | grep -cx t-blocked || true)" "0"
 check "it is listed as blocked" "$(section Blocked)" "t-blocked"
 check "naming what blocks it" "$(brief | grep -c '^- t-blocked .*blocked by t-high')" "1"
 check "a closed blocker no longer blocks" "$(section Ready | tr ' ' '\n' | grep -cx t-was-blocked)" "1"
 check "a parent is not a blocker" "$(section Ready | tr ' ' '\n' | grep -cx t-child)" "1"
 check "ready is ordered by priority, then by what each unblocks, then by age" \
-    "$(section Ready)" "t-high t-tie-key t-tie-old t-was-blocked t-child t-nocrit t-low t-debt"
+    "$(section Ready)" "t-high t-tie-key t-tie-old t-was-blocked t-child t-nocrit t-low t-debt t-epic"
 check "a task whose parent is a debt is offered like any other, and the debt itself is not" \
     "$(section Ready | tr ' ' '\n' | grep -cx t-debt) $(section Ready | tr ' ' '\n' | grep -cx d1 || true)" "1 0"
 check "a task with no criterion is offered, marked so the planning asks for one" \
     "$(brief | grep -c '^- t-nocrit .*no done criterion')" "1"
+check "a task under a story under an epic names the branch it is cut from" \
+    "$(brief | grep '^- t-epic ' | grep -o 'cut from .*')" "cut from story/an-epic/a-story"
+check "a title of words is named as a slug, the one planning-branches makes" \
+    "$(brief | grep '^- t-words ' | grep -o 'cut from .*')" "cut from story/an-epic/one-command-shows-what-it-decided"
+check "a task under a story with no epic, a debt's task or a lone task names no branch" \
+    "$(brief | grep -E '^- (t-child|t-debt|t-high) ' | grep -c 'cut from' || true)" "0"
 check "proposals, stories and closed tasks are not offered" \
     "$(section Ready | tr ' ' '\n' | grep -cxE 't-proposal|t-half-proposal|s1|t-done' || true)" "0"
 

@@ -42,6 +42,13 @@ It never writes one itself. The claim is `bd update <id> --claim --actor "<name>
 developer's name, taken from `git config user.name`. Inside the sandbox bd would otherwise record
 `unknown`.
 
+**A task under a story under an epic is cut from its story's branch.** The brief names it,
+`story/<epic>/<story>`, from the tracker's titles made slugs, and after the claim
+`planning-branches` makes `epic/<epic>` from the default branch and the story's from it, only when
+they exist neither locally nor on the remote, without switching the developer's branch. It pushes
+them only with `--push`, on the developer's word. A task outside an epic is cut from the default
+branch, as before.
+
 The planning writes no code.
 
 ## The end-of-day block
