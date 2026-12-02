@@ -23,6 +23,8 @@ refuses in one line, saying how to turn the tracker on, when the manifest does n
 | `project-report` | a read-only report on the project into `docs/REPORT.md`, which git ignores; every claim cites a file, and implicit decisions are given no invented reason (`bin/report-guard`, `bin/report-exclude`, `bin/report-check`). It does not need the tracker |
 | `study` | builds a topic's guide in `docs/study/<slug>/` from a blog candidate, a report topic or the developer's own, and tracks it as a `study` task; never writes the post (`bin/study-sources`, `bin/study-slug`, `bin/study-track`, `bin/study-validate`) |
 
+`bin/epic-merge <epic-id>` merges an epic's branch into `master` through its pull request, once every task under it is accepted — a merge commit with a title that is not conventional and an empty body — and refuses otherwise, naming the tasks not accepted. It is run only on the developer's word.
+
 `bin/idea-check <IDEA.md or idea folder>` checks an idea against its contract (`ideas/README.md`), with the same file the extension bundles; the ideation container's agent runs it before an idea is marked `ready`.
 
 `verifications/request.mjs` is a verification request's contract — where a project's requests are (`requests/<owner>/<repo>/<release>.json`, the project named by its GitHub origin) and what is in them. The extension's Request Verification writes them with it; the verify skill reads them with the same file.

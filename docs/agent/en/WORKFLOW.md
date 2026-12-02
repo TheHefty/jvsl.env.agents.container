@@ -184,7 +184,9 @@ the mechanics.
 reaches the next by a pull request, and CI gates every one of them. A task squashes into its story,
 and a story into its epic under its own conventional title. The epic merges into `master` once,
 when every task under it is accepted — a merge, not a squash, with an empty body and a title that is
-not conventional, so release-please counts each story once.
+not conventional, so release-please counts each story once. In a project with a tracker,
+`epic-merge <epic-id>` makes that merge on the developer's word, through the epic's pull request,
+and refuses, naming them, while any task under the epic is not accepted.
 
 A fix does not wait for an epic: a debt's or a hotfix's branch goes straight to `master`, and the
 open epic branches take `master` in. `epic/*` and `story/*` need the protection `master` has — a
