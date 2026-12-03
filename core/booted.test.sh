@@ -435,8 +435,15 @@ fi
 # a plain shell through the jail run wherever ai-jail exists.
 if docker exec "$NAME" sh -c 'command -v ai-jail >/dev/null && command -v claude >/dev/null && command -v codex >/dev/null && command -v opencode >/dev/null'; then
     # Every plain-shell check goes through this, so none can be started some
-    # other way.
-    jail_run() { docker exec -u "$USER_NAME" -e HOME=/config "$NAME" bash -c '
+    # other way. **From a project directory, as an agent starts, never from /**
+    # (diagnosis 7j3.1): ai-jail binds the directory it starts in recursively,
+    # after its fresh /proc, /dev and /tmp, so a jail started from / gets the
+    # container's own back over them, and these checks would be testing a jail
+    # that does not isolate. docker exec with no -w starts in /.
+    JAIL_PROJECT=/config/workspace
+    docker exec -u "$USER_NAME" "$NAME" mkdir -p "$JAIL_PROJECT" \
+        || fail "could not make $JAIL_PROJECT as $USER_NAME for the jail to start in"
+    jail_run() { docker exec -u "$USER_NAME" -e HOME=/config -w "$JAIL_PROJECT" "$NAME" bash -c '
         set -euo pipefail
         source /usr/local/lib/jail-common.sh
         ai-jail "${JAIL_COMMON_ARGS[@]}" bash -c "$1"' _ "$1"; }
@@ -445,7 +452,7 @@ if docker exec "$NAME" sh -c 'command -v ai-jail >/dev/null && command -v claude
     echo "booted.test: SKIPPED the agents' --version and skill discovery through the jail, not passed: $SKIP_JAIL"
   else
     for agent in claude codex opencode; do
-        jail_out="$(docker exec -u "$USER_NAME" -e HOME=/config "$NAME" "$agent" --version 2>&1)" \
+        jail_out="$(docker exec -u "$USER_NAME" -e HOME=/config -w "$JAIL_PROJECT" "$NAME" "$agent" --version 2>&1)" \
             || { echo "--- what the $agent jail said ---" >&2; printf '%s\n' "$jail_out" | tail -20 >&2
                  fail "$agent does not start through its sandbox. The output above is ai-jail's or \
 bwrap's own; a mount-point error under /usr means a toolchain path the image never created"; }
