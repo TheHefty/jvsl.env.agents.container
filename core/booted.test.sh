@@ -448,6 +448,15 @@ if docker exec "$NAME" sh -c 'command -v ai-jail >/dev/null && command -v claude
         source /usr/local/lib/jail-common.sh
         ai-jail "${JAIL_COMMON_ARGS[@]}" bash -c "$1"' _ "$1"; }
 
+    # **An agent started from / is refused before the jail opens** (debt 7j3).
+    # From /, ai-jail's project bind would cover the jail's fresh /proc, /dev
+    # and /tmp with the container's own. The refusal comes from jail-common,
+    # before ai-jail, so Bun is never reached and this runs on a runner too.
+    refusal="$(docker exec -u "$USER_NAME" -e HOME=/config -w / "$NAME" claude --version 2>&1 || true)"
+    [[ "$refusal" == *"refused: the agent was started from /,"* ]] \
+        || fail "claude started from / was not refused before the jail opened: $(printf '%s' "$refusal" | tail -3)"
+    echo "booted.test: claude started from / is refused before the jail opens"
+
   if [ -n "${SKIP_JAIL:-}" ]; then
     echo "booted.test: SKIPPED the agents' --version and skill discovery through the jail, not passed: $SKIP_JAIL"
   else
