@@ -45,7 +45,9 @@ Dentro do sandbox o bd gravaria `unknown`.
 **Uma task sob uma story sob um epic sai da branch da sua story.** O brief a nomeia,
 `story/<epic>/<story>`, a partir dos títulos do tracker transformados em slug, e depois do claim o
 `planning-branches` cria `epic/<epic>` a partir da branch padrão e a da story a partir dela, só quando
-não existem nem localmente nem no remoto, sem trocar a branch do desenvolvedor. Ele só as envia com
+não existem nem localmente nem no remoto, sem trocar a branch do desenvolvedor. Uma branch de epic que existe aqui e no origin dá à story a
+mais nova das duas: a do origin quando a local está atrás, a local quando está à frente, cada uma
+dita; divergentes, nada é criado e os dois commits são nomeados. Ele só as envia com
 `--push`, com a palavra do desenvolvedor. Uma task fora de um epic sai da branch padrão, como antes.
 
 O planning não escreve código.
