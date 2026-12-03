@@ -67,7 +67,7 @@ run() { # run <bd args...> -> echoes the exit code; output in $work/out
         bash "$WRAPPER" "$@" > "$work/out" 2>&1
     echo "$?"
 }
-closed() { grep -cE $'(^|\t)(close|done)\t|\t--status\tclosed|\t-s\tclosed|--status=closed' "$work/calls" || true; }
+closed() { grep -cE $'(^|\t)(close|done|duplicate|supersede)\t|\t--status\tclosed|\t-s\tclosed|--status=closed' "$work/calls" || true; }
 out() { cat "$work/out"; }
 
 item t-plain task
@@ -134,6 +134,33 @@ item e-blind epic
 printf 'FAIL:Error: database is locked\n' > "$work/items/e-blind.children"
 check "an epic whose children cannot be read is refused" "$(run close e-blind)" "1"
 check "  quoting bd" "$(out | grep -cF 'database is locked')" "1"
+
+# --- duplicate and supersede close too (debt 5jq) --------------------------------
+# On 2026-12-02 `bd duplicate` closed a debt nobody had verified, and the wrapper
+# said nothing: it guarded close, done and update --status closed only. Both
+# verbs close the item they are given, so they are held to close's terms.
+for verb in duplicate supersede; do
+    flag=--of; [ "$verb" = supersede ] && flag=--with
+    check "$verb of a task nobody accepted is refused" "$(run "$verb" t-plain "$flag" t-accepted)" "1"
+    check "  saying $verb closes it, held to close's terms" "$(out | grep -F 't-plain' | grep -cF "$verb closes")" "1"
+    check "  and review-drop as the honest way for a task" "$(out | grep -qF 'review-drop' && echo named)" "named"
+    check "  and the real bd is never asked" "$(closed)" "0"
+    check "$verb of a story nobody verified is refused, naming refine-verify" \
+        "$(run "$verb" s-story "$flag" s-verified; out | grep -qF 'refine-verify' && echo named)" "$(printf '1\nnamed')"
+    check "$verb of a debt nobody verified is refused" "$(run "$verb" b-debt "$flag" s-verified)" "1"
+    check "$verb of an epic with a child open is refused" "$(run "$verb" e-open "$flag" e-none)" "1"
+    check "$verb with $flag=<id> reads the id, not the canonical" "$(run "$verb" t-plain "$flag=t-accepted")" "1"
+    check "$verb with the flag first still gates the item, not the canonical" "$(run "$verb" "$flag" t-accepted t-plain)" "1"
+    check "  and asks the tracker about t-plain only" "$(grep -c $'^show\tt-plain\t' "$work/calls") $(grep -c $'^show\tt-accepted\t' "$work/calls" || true)" "1 0"
+    for id in t-accepted t-proposed t-dropped s-verified b-verified e-none; do
+        check "$verb of $id, which close accepts, passes" "$(run "$verb" "$id" "$flag" t-plain)" "0"
+        check "  with its arguments untouched" "$(out)" "real bd ran: <$verb> <$id> <$flag> <t-plain>"
+    done
+    check "the canonical item is never checked, even one bd cannot read" "$(run "$verb" t-accepted "$flag" t-locked)" "0"
+    check "  only the item it closes is asked about" "$(grep -c '^show' "$work/calls")" "1"
+    check "$verb with no id is refused" "$(run "$verb" "$flag" t-accepted)" "1"
+    check "$verb --help is help" "$(run "$verb" --help)" "0"
+done
 
 # --- failure 1: what is an id and what is a flag's value -------------------------
 item 'João' task
