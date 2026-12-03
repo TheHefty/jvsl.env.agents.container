@@ -398,4 +398,31 @@ args="$(argv claude "GRADLE_DEFAULTS=$work/absent.properties")"
 check "an image without the defaults passes no map, so the jail has nothing to fail on" \
     "$(printf '%s\n' "$args" | grep -c 'gradle.properties' || true)" "0"
 
+
+# --- debt 7j3: the jail refuses to start from / or from an ancestor of HOME --
+# ai-jail binds the directory it starts in recursively, after its fresh /proc,
+# /dev and /tmp, so a jail started from / gets the container's own back over
+# them, and one started from HOME or above gets HOME whole over what it hides
+# there (diagnosis 7j3.1, on the host and on a runner).
+fakehome="$work/h/config"; mkdir -p "$fakehome/workspace/proj" "$work/h/config-other" "$work/links"
+ln -s / "$work/links/root"; ln -s "$work/h" "$work/links/above"
+from() {  # from <dir> <agent>: the wrapper run from <dir>; echoes its rc, output in $work/from.out
+    local rc=0
+    (cd "$1" && HOME="$fakehome" argv "$2" -u RUSTUP_HOME) > "$work/from.out" 2>&1 || rc=$?
+    echo "$rc"
+}
+reached_jail() { grep -c -- '--agent-state' "$work/from.out" || true; }
+for agent in claude codex opencode; do
+    for dir in / "$fakehome" "$work/h" "$work/links/root" "$work/links/above"; do
+        rc="$(from "$dir" "$agent")"
+        check "$agent from $dir is refused" "$( [ "$rc" != 0 ] && echo refused || echo "ran (rc $rc)")" "refused"
+        check "  before ai-jail is reached" "$(reached_jail)" "0"
+        check "  naming the directory and saying to start from a project" \
+            "$(grep -cF "refused: the agent was started from $(cd "$dir" && pwd -P)," "$work/from.out") $(grep -c 'project directory' "$work/from.out")" "1 1"
+    done
+    for dir in "$fakehome/workspace" "$fakehome/workspace/proj" "$work/h/config-other"; do
+        rc="$(from "$dir" "$agent")"
+        check "$agent from $dir starts as before" "$rc $(reached_jail)" "0 1"
+    done
+done
 exit "$failures"
