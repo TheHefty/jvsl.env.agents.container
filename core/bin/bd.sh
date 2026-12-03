@@ -9,6 +9,11 @@
 # with a plain `bd close` right after their merges, none of them accepted, and
 # nothing refused it: the gate was a sentence in RULES.md. This makes it a gate.
 #
+# `bd duplicate <id> --of <canonical>` and `bd supersede <id> --with <new>`
+# close <id> too (debt 5jq: on 2026-12-02 duplicate closed an unverified debt
+# past this gate), so they are held to the same terms; the canonical item and
+# the replacement are not closed and are not checked.
+#
 # A task closes only if it carries one of:
 #   accepted  — the review accepted it; review-settle closes it on the merge
 #   proposed  — a draft the developer rejected; refine-reject closes it
@@ -87,6 +92,21 @@ case "$sub" in
             case "$a" in -*) break ;; *) ids+=("$a") ;; esac
         done
         ;;
+    duplicate|supersede)
+        # Debt 5jq: both close the item they are given — duplicate closes the
+        # duplicate, supersede the superseded one — so they are held to close's
+        # terms. Their flag's value is the canonical item or the replacement,
+        # which is not closed and so not checked.
+        j=0
+        while [ "$j" -lt "${#rest[@]}" ]; do
+            a="${rest[$j]}"
+            case "$a" in
+                --of|--with) j=$((j + 2)) ;;
+                -*) if global_value "$a"; then j=$((j + 2)); else j=$((j + 1)); fi ;;
+                *) ids+=("$a"); j=$((j + 1)) ;;
+            esac
+        done
+        ;;
     *) exec "$REAL" "$@" ;;
 esac
 
@@ -97,6 +117,7 @@ fi
 
 refused=0
 for id in "${ids[@]}"; do
+    before="$refused"
     err="$(mktemp)"
     if ! shown="$("$REAL" show "$id" --json 2>"$err")"; then
         echo "bd: refused: could not read $id from the tracker, so nothing was closed. bd said: $(tail -n 1 "$err")" >&2
@@ -137,6 +158,11 @@ for id in "${ids[@]}"; do
             fi
             ;;
     esac
+    if [ "$refused" != "$before" ]; then
+        case "$sub" in
+            duplicate|supersede) echo "bd: $sub closes $id, so it is held to close's terms. A duplicate with nothing of its own done closes honestly as what it is: review-drop for a task, refine-reject for a draft, refine-verify for a story or a debt once verified." >&2 ;;
+        esac
+    fi
 done
 [ "$refused" -eq 0 ] || exit 1
 exec "$REAL" "$@"
