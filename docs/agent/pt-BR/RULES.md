@@ -304,7 +304,11 @@ maioria não tem. Para esses, nada mais nestas regras muda.
   mesmo wrapper não fecha uma `feature` ou um `bug` a não ser que esteja `verified` ou seja um
   rascunho `proposed` recusado. No "Aguardando verificação" do refine, com o sim do desenvolvedor,
   `refine-verify <id> "<como foi verificado>"` aplica a label e fecha com as palavras dele como
-  motivo. Um épico fecha com `bd close` quando nenhum dos seus filhos está aberto; o wrapper o recusa
+  motivo. **Ela também fecha sem esse sim quando os relatórios dizem que passou em todo lugar:** todo
+  cenário passou em todo projeto em que foi pedida, na release do pedido mais recente daquele
+  projeto, como a skill `verify` relatou lá. A agenda do refine a fecha pelo mesmo `refine-verify`,
+  citando os relatórios como motivo. Uma falha, um cenário não aplicável, um projeto que não relatou
+  ou um container que não checou nada a deixa para a palavra do desenvolvedor. Um épico fecha com `bd close` quando nenhum dos seus filhos está aberto; o wrapper o recusa
   enquanto algum estiver.
 - **Um problema encontrado no caminho só é registrado com um sim.** Pergunte antes, toda vez. Depois
   do sim, registre-o como dívida, `bd create --type bug --labels defect`, com as seções do template de
