@@ -428,11 +428,31 @@ fi
 # called` under Landlock. The same image starts it on the operator's host, so
 # the runner's red said nothing about the product. A skip that only says
 # "skipped" would read as a pass in the log, so the variable is the sentence.
-if [ -n "${SKIP_JAIL:-}" ]; then
-    echo "booted.test: SKIPPED the jail check, not passed: $SKIP_JAIL"
-elif docker exec "$NAME" sh -c 'command -v ai-jail >/dev/null && command -v claude >/dev/null && command -v codex >/dev/null && command -v opencode >/dev/null'; then
+#
+# **It skips only what runs Bun** (debt 9u3). Spike 9u3.1 found that on a runner
+# the jail opens and `ai-jail … bash` runs: only the agents abort. So SKIP_JAIL
+# skips the agents' --version and their skill discovery, and the checks that run
+# a plain shell through the jail run wherever ai-jail exists.
+if docker exec "$NAME" sh -c 'command -v ai-jail >/dev/null && command -v claude >/dev/null && command -v codex >/dev/null && command -v opencode >/dev/null'; then
+    # Every plain-shell check goes through this, so none can be started some
+    # other way. **From a project directory, as an agent starts, never from /**
+    # (diagnosis 7j3.1): ai-jail binds the directory it starts in recursively,
+    # after its fresh /proc, /dev and /tmp, so a jail started from / gets the
+    # container's own back over them, and these checks would be testing a jail
+    # that does not isolate. docker exec with no -w starts in /.
+    JAIL_PROJECT=/config/workspace
+    docker exec -u "$USER_NAME" "$NAME" mkdir -p "$JAIL_PROJECT" \
+        || fail "could not make $JAIL_PROJECT as $USER_NAME for the jail to start in"
+    jail_run() { docker exec -u "$USER_NAME" -e HOME=/config -w "$JAIL_PROJECT" "$NAME" bash -c '
+        set -euo pipefail
+        source /usr/local/lib/jail-common.sh
+        ai-jail "${JAIL_COMMON_ARGS[@]}" bash -c "$1"' _ "$1"; }
+
+  if [ -n "${SKIP_JAIL:-}" ]; then
+    echo "booted.test: SKIPPED the agents' --version and skill discovery through the jail, not passed: $SKIP_JAIL"
+  else
     for agent in claude codex opencode; do
-        jail_out="$(docker exec -u "$USER_NAME" -e HOME=/config "$NAME" "$agent" --version 2>&1)" \
+        jail_out="$(docker exec -u "$USER_NAME" -e HOME=/config -w "$JAIL_PROJECT" "$NAME" "$agent" --version 2>&1)" \
             || { echo "--- what the $agent jail said ---" >&2; printf '%s\n' "$jail_out" | tail -20 >&2
                  fail "$agent does not start through its sandbox. The output above is ai-jail's or \
 bwrap's own; a mount-point error under /usr means a toolchain path the image never created"; }
@@ -456,12 +476,9 @@ bwrap's own; a mount-point error under /usr means a toolchain path the image nev
     [ "$skills_out" = "codex=6 opencode=6" ] \
         || fail "unexpected skill-discovery result through the jail: $skills_out"
     echo "booted.test: Codex and OpenCode discover all six image skills through the jail"
+  fi
 
-    readonly_out="$(docker exec -u "$USER_NAME" -e HOME=/config "$NAME" bash -c '
-        set -euo pipefail
-        source /usr/local/lib/jail-common.sh
-        ai-jail "${JAIL_COMMON_ARGS[@]}" bash -c "touch /config/.agents/skills/.jail-write-probe"
-    ' 2>&1 || true)"
+    readonly_out="$(jail_run 'touch /config/.agents/skills/.jail-write-probe' 2>&1 || true)"
     docker exec "$NAME" rm -f /config/.agents/skills/.jail-write-probe >/dev/null 2>&1 || true
     [[ "$readonly_out" == *"Read-only file system"* ]] \
         || fail "the jailed shared skill root was not proven read-only (ai-jail output: $readonly_out)"
@@ -472,10 +489,6 @@ bwrap's own; a mount-point error under /usr means a toolchain path the image nev
     # still no process of the container's in sight: the map is one folder, not
     # the PID namespace. Only when svc-measures published, above.
     if docker exec "$NAME" test -f /config/.local/state/jvsl/measures/editor.json; then
-        jail_run() { docker exec -u "$USER_NAME" -e HOME=/config "$NAME" bash -c '
-            set -euo pipefail
-            source /usr/local/lib/jail-common.sh
-            ai-jail "${JAIL_COMMON_ARGS[@]}" bash -c "$1"' _ "$1"; }
         same=no
         for _ in 1 2 3; do
             outside="$(docker exec "$NAME" cat /config/.local/state/jvsl/measures/editor.json)"
@@ -488,7 +501,12 @@ bwrap's own; a mount-point error under /usr means a toolchain path the image nev
         docker exec "$NAME" rm -f /config/.local/state/jvsl/measures/.jail-write-probe >/dev/null 2>&1 || true
         [[ "$write_out" == *"Read-only file system"* ]] \
             || fail "a write into the measures folder from the jail was not refused as read-only (ai-jail output: $write_out)"
-        procs="$(jail_run 'for p in /proc/[0-9]*; do cat "$p/comm" 2>/dev/null; done' 2>/dev/null || true)"
+        # No 2>/dev/null inside the jail: under Landlock on a runner it is
+        # refused ("/dev/null: Permission denied"), which emptied this list and
+        # failed the check for the wrong reason (spike 9u3.1). A process that
+        # exits between the glob and the cat is let go with || true; jail_run's
+        # stderr is dropped outside the jail, where /dev/null is ordinary.
+        procs="$(jail_run 'for p in /proc/[0-9]*; do cat "$p/comm" || true; done' 2>/dev/null || true)"
         printf '%s\n' "$procs" | grep -qx bash \
             || fail "the jail's process list did not even show its own shell, so the check below proves nothing: $procs"
         printf '%s\n' "$procs" | grep -qxE 's6-svscan|s6-supervise' \

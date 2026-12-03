@@ -709,11 +709,12 @@ jobs:
           node tools/compose.ts > "$RUNNER_TEMP/core.Dockerfile"
           docker build -f "$RUNNER_TEMP/core.Dockerfile" --build-arg JVSL_RELEASE="$(jq -r .version package.json)" -t core-ci .
       - name: the user survives the boot, and ownership is repaired once
-        # The jail check cannot pass here, for a reason that is the runner's.
-        # The jail opens, and then Bun aborts under Landlock. The same image
-        # starts claude on the operator's host. See core/booted.test.sh.
+        # The agents cannot start here, for a reason that is the runner's: the
+        # jail opens, and then Bun aborts under Landlock. The same image starts
+        # claude on the operator's host. The jail's own checks, which run a
+        # plain shell, do run here (debt 9u3). See core/booted.test.sh.
         run: >-
-          SKIP_JAIL="GitHub runner: Bun aborts under Landlock; verified on the operator's host instead"
+          SKIP_JAIL="GitHub runner: Bun aborts under Landlock, so the agents themselves are verified on the operator's host instead"
           bash core/booted.test.sh core-ci
       # gh-313: the boot's recursive chown of the data-root rewrote every
       # layer in the nested daemon's store to 0:0. Driven where it was found —
