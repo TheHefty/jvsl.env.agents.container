@@ -75,6 +75,7 @@ item t-accepted task accepted
 item t-proposed task proposed
 item t-dropped task dropped
 item t-study task study
+item t-nopr task accepted no-pr
 item e-epic epic
 item b-debt bug defect
 
@@ -92,7 +93,7 @@ check "nor -s closed" "$(run update t-plain -s closed)" "1"
 check "nor --status=closed" "$(run update t-plain --status=closed)" "1"
 check "and none of them reached the real close" "$(closed)" "0"
 
-for id in t-accepted t-proposed t-dropped t-study; do
+for id in t-accepted t-nopr t-proposed t-dropped t-study; do
     check "$id closes" "$(run close "$id" --reason "why")" "0"
     check "  through the real bd, with the arguments as given" \
         "$(grep -cxF "$(printf 'close\t%s\t--reason\twhy' "$id")" "$work/calls")" "1"

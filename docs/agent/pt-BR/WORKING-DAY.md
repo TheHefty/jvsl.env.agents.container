@@ -67,7 +67,11 @@ esse comentário literalmente nas notas da task. Quando pedir, o agente percorre
 
 **Aceitar não é fazer merge.** Uma task aceita fecha quando o seu pull request entra, o que o
 `review-settle` confere com o `gh`. Um pull request aberto, fechado sem merge, ou ausente deixa a task
-aberta, e o motivo é dito. Um `gh` que não consegue responder nunca é lido como merge. Uma task sob
+aberta, e o motivo é dito. Um `gh` que não consegue responder nunca é lido como merge. Uma task que
+não faz merge de nada por natureza — um spike, um diagnóstico — é aceita com
+`review-accept --no-pr`, com a palavra do desenvolvedor de que ela não tem pull request; ganha o
+rótulo `no-pr`, e o `review-settle` a fecha na hora, com um motivo dizendo que foi aceita sem pull
+request. Sem essa palavra, um pull request ausente continua lido como esquecido, e a task espera. Uma task sob
 um epic faz merge na branch da sua story, e fecha com esse merge; o fechamento diz em qual branch.
 Quando todas as tasks de uma story estão aceitas e a branch dela existe, aqui ou no origin, o
 `review-list` diz que a branch da story está pronta para o merge na do seu epic, por um pull request

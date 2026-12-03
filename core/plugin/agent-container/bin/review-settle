@@ -4,7 +4,9 @@
 # every accepted open task — so the next review or planning closes what merged
 # overnight.
 #
-# Accepting is not merging: only MERGED closes, into whichever branch the PR
+# Accepting is not merging: only MERGED closes — except a task accepted with
+# review-accept --no-pr and no pull request recorded, which closes at once
+# (debt 7zw). Otherwise only MERGED closes, into whichever branch the PR
 # was opened against — master, or a story's story/<epic>/<story> for a task
 # under an epic (story the-ceremonies-work-on-the-epics-branches), and the
 # close reason names it. An open PR waits, a PR closed
@@ -31,13 +33,21 @@ fi
 
 rc=0
 for id in "${ids[@]}"; do
-    read -r status accepted pr < <(jq -r --arg id "$id" '
+    read -r status accepted pr nopr < <(jq -r --arg id "$id" '
         (map(select(.id == $id)) | first) as $it
-        | if $it == null then "missing no -"
-          else "\($it.status) \(if (($it.labels // []) | index("accepted")) then "yes" else "no" end) \($it.metadata.pr // "-")" end' <<<"$items")
+        | if $it == null then "missing no - no"
+          else ($it.labels // []) as $l
+          | "\($it.status) \(if ($l | index("accepted")) then "yes" else "no" end) \($it.metadata.pr // "-") \(if ($l | index("no-pr")) then "yes" else "no" end)" end' <<<"$items")
     if [ "$status" = missing ]; then echo "$id: not in the tracker"; rc=1; continue; fi
     if [ "$status" = closed ]; then echo "$id: already closed"; continue; fi
     if [ "$accepted" != yes ]; then echo "$id: not accepted in review, so there is nothing to settle"; continue; fi
+    # Debt 7zw: accepted as having no pull request — a spike, a diagnosis — so
+    # there is no merge to wait for. A pr recorded anyway wins: it waits.
+    if [ "$pr" = - ] && [ "$nopr" = yes ]; then
+        "$BD" close "$id" --reason "Accepted in review with no pull request." >/dev/null || { echo "$id: accepted with no pull request, but closing it failed"; rc=1; continue; }
+        echo "$id: closed — accepted with no pull request"
+        continue
+    fi
     if [ "$pr" = - ]; then
         echo "$id: accepted, but no pull request is recorded, so it cannot close on a merge — record it with bd update $id --set-metadata pr=<n>"
         continue

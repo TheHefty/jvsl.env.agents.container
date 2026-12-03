@@ -5,16 +5,29 @@
 # is demanded. A comment the developer gave is kept as written; with none, the
 # note says the acceptance happened. Accepting does not close the task:
 # review-settle does, once its pull request has merged.
+#
+# **--no-pr: a task that merges nothing by design** (debt 7zw). A spike or a
+# diagnosis has no pull request, and without a way to say so review-settle read
+# the missing pr as forgotten and could never close it. With the option the task
+# is labelled no-pr as well, and review-settle closes it at once. A task whose
+# pull request is recorded is refused the option: it closes on its merge, and
+# saying it has none would close it while the change is unmerged.
 set -uo pipefail
 
 BD="${REVIEW_BD:-bd}"
 TODAY="${REVIEW_TODAY:-$(date +%F)}"
 
-if [ "$#" -lt 1 ] || [ -z "$1" ]; then
-    echo "usage: review-accept <id> [<the developer's comment, if any>]" >&2
-    exit 2
-fi
-id="$1"; words="${2:-}"
+usage() { echo "usage: review-accept [--no-pr] <id> [<the developer's comment, if any>]" >&2; exit 2; }
+nopr=no; args=()
+for a in "$@"; do
+    case "$a" in
+        --no-pr) nopr=yes ;;
+        --*) echo "review-accept: $a is not an option this knows" >&2; usage ;;
+        *) args+=("$a") ;;
+    esac
+done
+if [ "${#args[@]}" -lt 1 ] || [ -z "${args[0]}" ]; then usage; fi
+id="${args[0]}"; words="${args[1]:-}"
 
 # **An acceptance after the close says so** (gh-363, task asi.3). A task closed
 # past the review and accepted afterwards used to read exactly like one accepted
@@ -29,15 +42,28 @@ closed_on="$(jq -r '(.[0] // .) | if .status == "closed" and .closed_at != null
     then (.closed_at | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601 | localtime | strftime("%F")) else "" end' <<<"$shown" 2>/dev/null)"
 after="${closed_on:+, after it was closed on $closed_on}"
 
+without=""
+if [ "$nopr" = yes ]; then
+    pr="$(jq -r '(.[0] // .) | .metadata.pr // empty' <<<"$shown" 2>/dev/null)"
+    if [ -n "$pr" ]; then
+        echo "review-accept: $id was not accepted: it has pull request #$pr recorded, so it closes when that merges, not as having no pull request. Accept it without --no-pr."
+        exit 1
+    fi
+    without=" with no pull request"
+fi
+
 "$BD" label add "$id" accepted >/dev/null || exit 1
+if [ "$nopr" = yes ]; then "$BD" label add "$id" no-pr >/dev/null || exit 1; fi
 if [ -n "${words//[[:space:]]/}" ]; then
-    note="Accepted in review on $TODAY$after, in the developer's words: $words"
+    note="Accepted in review on $TODAY$without$after, in the developer's words: $words"
 else
-    note="Accepted in review on $TODAY$after, on the developer's word."
+    note="Accepted in review on $TODAY$without$after, on the developer's word."
 fi
 "$BD" update "$id" --append-notes "$note" >/dev/null || exit 1
 if [ -n "$closed_on" ]; then
     echo "$id: accepted after the fact — it was already closed on $closed_on, past the review. The note says so."
+elif [ "$nopr" = yes ]; then
+    echo "$id: accepted with no pull request. review-settle $id closes it now."
 else
     echo "$id: accepted. It closes when its pull request merges — run review-settle $id."
 fi
