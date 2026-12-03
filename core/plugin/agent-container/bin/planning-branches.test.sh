@@ -101,6 +101,57 @@ check "and the story is made from the remote's epic" "$(sha story/an-epic/a-stor
 run t-epic --push > /dev/null
 check "and --push sends only what was made here" "$(git -C "$work/origin.git" rev-parse epic/an-epic)" "$remote_epic"
 
+# --- the epic here and on origin (debt umj) ---------------------------------------
+# A local epic goes stale every time a story merges into it on GitHub: the story
+# was once cut from it without the work it depended on, and nothing said so.
+both() {  # the epic on origin one commit past master, and here at master
+    fresh
+    git -C "$work/seed" commit -q --allow-empty -m "a story merged into the epic"
+    git -C "$work/seed" push -q "$work/origin.git" HEAD:refs/heads/epic/an-epic
+    git -C "$work/r" fetch -q
+    git -C "$work/r" branch --no-track epic/an-epic origin/master
+}
+
+both
+local_epic="$(sha epic/an-epic)"; remote_epic="$(sha origin/epic/an-epic)"
+rc=0; out="$(run t-epic 2>&1)" || rc=$?
+check "behind: it exits 0" "$rc" "0"
+check "behind: the story starts at origin's epic, not the stale local one" "$(sha story/an-epic/a-story)" "$remote_epic"
+check "behind: it says the local epic is behind origin's" "$(printf '%s\n' "$out" | grep -c 'epic/an-epic here is behind origin')" "1"
+check "behind: the local epic is not moved" "$(sha epic/an-epic)" "$local_epic"
+check "behind: nor origin's" "$(git -C "$work/origin.git" rev-parse epic/an-epic)" "$remote_epic"
+
+both
+git -C "$work/r" branch -f epic/an-epic origin/epic/an-epic
+git -C "$work/r" switch -q epic/an-epic
+git -C "$work/r" commit -q --allow-empty -m "unpushed work on the epic"
+git -C "$work/r" switch -q feat/mine
+local_epic="$(sha epic/an-epic)"; remote_epic="$(sha origin/epic/an-epic)"
+rc=0; out="$(run t-epic 2>&1)" || rc=$?
+check "ahead: it exits 0" "$rc" "0"
+check "ahead: the story starts at the local epic, keeping the unpushed work" "$(sha story/an-epic/a-story)" "$local_epic"
+check "ahead: it says the local epic is ahead of origin's" "$(printf '%s\n' "$out" | grep -c 'epic/an-epic here is ahead of origin')" "1"
+check "ahead: neither epic is moved" "$(sha epic/an-epic) $(git -C "$work/origin.git" rev-parse epic/an-epic)" "$local_epic $remote_epic"
+
+both
+git -C "$work/r" switch -q epic/an-epic
+git -C "$work/r" commit -q --allow-empty -m "work here that origin never saw"
+git -C "$work/r" switch -q feat/mine
+local_epic="$(sha epic/an-epic)"; remote_epic="$(sha origin/epic/an-epic)"
+rc=0; out="$(run t-epic 2>&1)" || rc=$?
+check "diverged: refused" "$rc" "1"
+check "diverged: no story is made" "$(sha story/an-epic/a-story)" "none"
+check "diverged: both commits are named" \
+    "$(printf '%s\n' "$out" | grep -c "${local_epic:0:7}.*${remote_epic:0:7}\|${remote_epic:0:7}.*${local_epic:0:7}")" "1"
+check "diverged: neither epic is moved" "$(sha epic/an-epic) $(git -C "$work/origin.git" rev-parse epic/an-epic)" "$local_epic $remote_epic"
+check "diverged: the branch the developer is on is not switched" "$(git -C "$work/r" branch --show-current)" "feat/mine"
+
+both
+git -C "$work/r" branch -f epic/an-epic origin/epic/an-epic
+rc=0; out="$(run t-epic 2>&1)" || rc=$?
+check "the same here and on origin: cut from it, saying nothing of behind or ahead" \
+    "$rc $(sha story/an-epic/a-story) $(printf '%s\n' "$out" | grep -c 'behind\|ahead' || true)" "0 $(sha origin/epic/an-epic) 0"
+
 # --- outside an epic, today's flow: nothing is made ----------------------------
 fresh
 for t in t-child t-lone; do

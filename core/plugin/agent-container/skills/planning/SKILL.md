@@ -72,7 +72,7 @@ Then, for each claimed task the brief names as `cut from story/<epic>/<story>`, 
 ${CLAUDE_PLUGIN_ROOT}/bin/planning-branches <id>
 ```
 
-It makes `epic/<epic>` from the default branch and `story/<epic>/<story>` from it, only when they exist neither here nor on the remote, and never switches the branch the developer is on. Tell the developer each line it prints. If it says something is **not pushed**, ask whether to push it: pushing is theirs to decide. Only on their yes, run it again with `--push`. A task the brief names no branch for is cut from the default branch, as before.
+It makes `epic/<epic>` from the default branch and `story/<epic>/<story>` from it, only when they exist neither here nor on the remote, and never switches the branch the developer is on. When the epic's branch exists both here and on origin, the story is cut from the newer: from origin's when the local one is behind, saying so, and from the local one when it is ahead, saying so. Diverged, it refuses and makes nothing; tell the developer both commits it names, and leave reconciling them to them. Tell the developer each line it prints. If it says something is **not pushed**, ask whether to push it: pushing is theirs to decide. Only on their yes, run it again with `--push`. A task the brief names no branch for is cut from the default branch, as before.
 
 ## 6. Stop
 

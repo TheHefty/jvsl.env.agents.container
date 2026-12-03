@@ -66,8 +66,30 @@ git fetch -q origin 2> /dev/null || echo "planning-branches: could not fetch ori
 
 has_local()  { git show-ref -q --verify "refs/heads/$1"; }
 has_remote() { git show-ref -q --verify "refs/remotes/origin/$1"; }
-# The ref a branch is read from: the local one, else origin's.
-ref_of() { if has_local "$1"; then echo "refs/heads/$1"; else echo "refs/remotes/origin/$1"; fi; }
+# The ref a story is cut from (debt umj). Here or on origin alone, that one.
+# On both, the newer: a local epic goes stale every time a story merges into it
+# on GitHub, and a story once cut from a stale one lacked the work it depended
+# on, with nothing said. Behind origin's, origin's is used and the local one is
+# named behind; ahead, the local one, as unpushed work of the developer's;
+# diverged, refused, both commits named. Neither is ever moved.
+parent_of() {
+    has_local "$1" || { echo "refs/remotes/origin/$1"; return; }
+    has_remote "$1" || { echo "refs/heads/$1"; return; }
+    local here there
+    here="$(git rev-parse "refs/heads/$1")"; there="$(git rev-parse "refs/remotes/origin/$1")"
+    if [ "$here" = "$there" ]; then
+        echo "refs/heads/$1"
+    elif git merge-base --is-ancestor "$here" "$there"; then
+        echo "note: $1 here is behind origin's (${here:0:7}, origin ${there:0:7}): the story is cut from origin's. The local branch is not moved; update it with git switch $1 && git merge --ff-only origin/$1." >&2
+        echo "refs/remotes/origin/$1"
+    elif git merge-base --is-ancestor "$there" "$here"; then
+        echo "note: $1 here is ahead of origin's (${here:0:7}, origin ${there:0:7}): the story is cut from the local one, with the work not pushed yet." >&2
+        echo "refs/heads/$1"
+    else
+        echo "planning-branches: $1 here (${here:0:7}) and on origin (${there:0:7}) have diverged, so there is no one epic to cut the story from. Reconcile them first. Nothing was made." >&2
+        return 1
+    fi
+}
 
 default="$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2> /dev/null)"
 if [ -z "$default" ]; then
@@ -83,8 +105,14 @@ make() {  # branch parent-ref
         echo "made: $1 from ${2#refs/*/}"
     fi
 }
+# The story's parent is decided before anything is made, so a refusal leaves
+# nothing half made.
+story_parent=""
+if ! has_local "$story" && ! has_remote "$story" && { has_local "$epic" || has_remote "$epic"; }; then
+    story_parent="$(parent_of "$epic")" || exit 1
+fi
 make "$epic" "$default"
-make "$story" "$(ref_of "$epic")"
+make "$story" "${story_parent:-refs/heads/$epic}"
 
 unsent=()
 for b in "$epic" "$story"; do has_local "$b" && ! has_remote "$b" && unsent+=("$b"); done
