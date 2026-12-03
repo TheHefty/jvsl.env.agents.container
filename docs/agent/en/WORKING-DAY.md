@@ -68,6 +68,10 @@ task's notes. When they ask, the agent walks through the change with them.
 **Accepting is not merging.** An accepted task closes when its pull request merges, which
 `review-settle` checks with `gh`. A pull request that is open, closed without merging, or missing
 leaves the task open, and the reason is said. A `gh` that cannot answer is never read as merged.
+A task that merges nothing by design — a spike, a diagnosis — is accepted with
+`review-accept --no-pr`, on the developer's word that it has no pull request; it is labelled
+`no-pr`, and `review-settle` closes it at once, its reason saying it was accepted with no pull
+request. Without that word a missing pull request still reads as forgotten, and the task waits.
 A task under an epic merges into its story's branch, and closes on that merge; the close says which
 branch. When every task of a story is accepted and its branch exists, here or on origin,
 `review-list` says the story's branch is ready to merge into its epic's, by a pull request opened on

@@ -83,6 +83,33 @@ REVIEW_BD="$work/bin/bd-fail" REVIEW_TODAY=2026-10-28 bash "$HERE/review-accept"
 check "a task that cannot be read is not accepted" "$code $(grep -c '^label\|^update' "$BD_CALLS" || true)" "1 0"
 check "  saying why, in bd's words" "$(grep -c 'database is locked' "$work/out")" "1"
 
+# --- accepted with no pull request (debt 7zw, task 7zw.1) -----------------------
+# A spike or a diagnosis merges nothing by design. The developer says so at the
+# acceptance, and the task is labelled no-pr so review-settle can close it
+# rather than wait for a merge that will never come.
+check "an acceptance with no pull request passes" "$(run review-accept --no-pr t1 'the spike answered it')" "0"
+check "  labelled accepted" "$(grep -c $'^label\tadd\tt1\taccepted$' "$BD_CALLS")" "1"
+check "  and labelled no-pr" "$(grep -c $'^label\tadd\tt1\tno-pr$' "$BD_CALLS")" "1"
+check "  with a note that says it has no pull request, in the developer's words" \
+    "$(grep -c $'^update\tt1\t--append-notes\tAccepted in review on 2026-10-28 with no pull request, in the developer\'s words: the spike answered it$' "$BD_CALLS")" "1"
+check "  and the output points at review-settle closing it now, not on a merge" \
+    "$(grep -c 'with no pull request' "$work/out") $(grep -c 'merges' "$work/out" || true)" "1 0"
+check "the option after the id is the option, not the developer's words" "$(run review-accept t1 --no-pr)" "0"
+check "  labelled no-pr" "$(grep -c $'^label\tadd\tt1\tno-pr$' "$BD_CALLS")" "1"
+check "  and the note is on the developer's word, not quoting the flag" \
+    "$(grep -c $'^update\tt1\t--append-notes\tAccepted in review on 2026-10-28 with no pull request, on the developer\'s word\.$' "$BD_CALLS")" "1"
+check "the option with no id is a usage error" "$(run review-accept --no-pr)" "2"
+check "  and nothing is labelled" "$(calls)" "0"
+check "an option this does not know is a usage error, not an id" "$(run review-accept --nopr t1)" "2"
+check "  and nothing is labelled" "$(calls)" "0"
+# A task whose pull request is recorded closes on its merge: saying it has none
+# would let review-settle close it while the change is still unmerged.
+code="$(BD_SHOW='[{"status":"in_progress","labels":[],"metadata":{"pr":238}}]' run review-accept --no-pr t1)"
+check "the option is refused on a task with a pull request recorded" "$code" "1"
+check "  and nothing is labelled" "$(grep -c '^label\|^update' "$BD_CALLS" || true)" "0"
+check "  naming the pull request" "$(grep -c '#238' "$work/out")" "1"
+check "an acceptance without the option never labels no-pr" "$(run review-accept t1) $(grep -c 'no-pr' "$BD_CALLS" || true)" "0 0"
+
 for why in '' '  '; do
     check "a reopen with no reason ($(printf %q "$why")) is refused" "$(run review-reopen t1 "$why")" "1"
     check "and nothing is written" "$(calls)" "0"

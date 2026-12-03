@@ -59,6 +59,12 @@ Under **Stories with no branch, waiting for verification** it names each story w
      ${CLAUDE_PLUGIN_ROOT}/bin/review-settle <id>
      ```
      The second command closes the task now if its pull request has already merged. Otherwise the task waits for the merge.
+   - **Accept with no pull request**, when the developer says the task merges nothing by design — a spike, a diagnosis:
+     ```bash
+     ${CLAUDE_PLUGIN_ROOT}/bin/review-accept --no-pr <id> ["<their words, if any>"]
+     ${CLAUDE_PLUGIN_ROOT}/bin/review-settle <id>
+     ```
+     The task is labelled `no-pr` and the second command closes it now, its reason saying it was accepted with no pull request. Use it only on the developer's word: a task that should have a pull request and has none is not this case, and still waits. `review-accept` refuses the option on a task with a pull request recorded.
    - **Reopen**, with what is missing in their words or agreed with them:
      ```bash
      ${CLAUDE_PLUGIN_ROOT}/bin/review-reopen <id> "<what is missing>"

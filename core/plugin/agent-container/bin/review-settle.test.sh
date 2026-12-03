@@ -41,7 +41,11 @@ item t-closed task closed 2 '["accepted"]' "c"; meta t-closed pr 242
 # master (story the-ceremonies-work-on-the-epics-branches).
 item t-story task in_progress 2 '["accepted"]' "c"; meta t-story pr 243
 item t-story-open task in_progress 2 '["accepted"]' "c"; meta t-story-open pr 244
-printf '238 MERGED\n239 OPEN\n240 CLOSED\n241 MERGED\n242 MERGED\n243 MERGED story/e/s\n244 OPEN story/e/s\n' > "$GH_STATES"
+# Debt 7zw: a spike or a diagnosis, accepted as having no pull request.
+item t-spike task in_progress 2 '["accepted","no-pr"]' "c"
+item t-nopr-open task in_progress 2 '["accepted","no-pr"]' "c"; meta t-nopr-open pr 245
+item t-nopr-unaccepted task in_progress 2 '["no-pr"]' "c"
+printf '238 MERGED\n239 OPEN\n240 CLOSED\n241 MERGED\n242 MERGED\n243 MERGED story/e/s\n244 OPEN story/e/s\n245 OPEN\n' > "$GH_STATES"
 
 run() {
     local code=0
@@ -68,7 +72,15 @@ check "and says how to record it" "$(line t-nopr | grep -c 'set-metadata pr=')" 
 check "a task nobody accepted is never closed, whatever its PR" "$(closed t-unaccepted)" "0"
 check "nor named when settling everything" "$(line t-unaccepted | wc -l | tr -d ' ')" "0"
 check "a closed task is left alone" "$(closed t-closed)" "0"
-check "exactly two closes in all" "$(grep -c '^close' "$BD_CALLS")" "2"
+# Debt 7zw: a task accepted as having no pull request closes at once.
+check "an accepted task with no pull request, said so at the acceptance, is closed" "$(closed t-spike)" "1"
+check "  with a reason saying it was accepted with no pull request" \
+    "$(grep -c $'^close\tt-spike\t--reason\tAccepted in review with no pull request.$' "$BD_CALLS")" "1"
+check "  and says so" "$(line t-spike | grep -c 'closed — accepted with no pull request')" "1"
+check "a no-pr task whose pull request is recorded still waits for its merge" "$(closed t-nopr-open)" "0"
+check "  and says it is waiting" "$(line t-nopr-open | grep -c 'waiting for #245')" "1"
+check "a no-pr task nobody accepted is never closed" "$(closed t-nopr-unaccepted)" "0"
+check "exactly three closes in all" "$(grep -c '^close' "$BD_CALLS")" "3"
 
 check "naming one task settles only that one" "$(run t-open)" "0"
 check "and touches nothing else" "$(wc -l < "$BD_CALLS" | tr -d ' ')" "0"
