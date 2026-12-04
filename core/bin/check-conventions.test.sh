@@ -183,6 +183,35 @@ run "$d"
 check "outside a git repository it refuses" "$STATUS" 2
 rm -rf "$d"
 
+echo "-- a draft given as a file (task sap.3.3)"
+# The conventions skill checks a draft before the developer agrees it, and
+# nothing is written in the project until they do. The ways it fails: the
+# draft is ignored and docs/CONVENTIONS.md read instead, so a draft passes on
+# another file's merits; the draft's commands run from wherever it lies, not
+# the project's root; a FILE that does not exist falls back to
+# docs/CONVENTIONS.md, or to "nothing to check", and passes.
+
+d=$(make_repo)
+mkdir -p "$d/src/deep"; touch "$d/at-root"
+convention "The agreed one fails" '**Held by:** `false`' > "$d/docs/CONVENTIONS.md"
+draft="$(mktemp -d)/draft.md"
+convention "Runs at the root" '**Held by:** `test -f at-root`' > "$draft"
+run "$d/src/deep" "$draft"
+check "a FILE is read instead of docs/CONVENTIONS.md" "$STATUS" 0
+check "  its conventions are the ones checked" "$(has "$OUT" "ok   Runs at the root")" yes
+check "  and docs/CONVENTIONS.md's are not" "$(has "$OUT" "The agreed one fails" | grep -c '^yes' || true)" 0
+check "  it names the file it read" "$(has "$OUT" "read $draft")" yes
+cp "$draft" "$d/src/deep/relative.md"
+run "$d/src/deep" relative.md
+check "a relative FILE is found from where it is run, its commands still at the root" "$STATUS" 0
+run "$d" "$d/no-such-draft.md"
+check "a FILE that does not exist is refused" "$STATUS" 2
+check "  naming it, and saying nothing was checked in its place" "$(has "$OUT" "no file at $d/no-such-draft.md to read conventions from; nothing was checked in its place")" yes
+check "  and nothing else is checked in its place" "$(has "$OUT" "The agreed one fails" | grep -c '^yes' || true)" 0
+run "$d" a.md b.md
+check "more than one FILE is refused" "$STATUS" 2
+rm -rf "$d" "$(dirname "$draft")"
+
 if [ "$failures" -gt 0 ]; then
     echo "check-conventions.test: $failures failure(s)"
     exit 1
