@@ -32,6 +32,15 @@
 # The commands are the project's own, from the document its developer agreed;
 # they run with the caller's permissions, as the project's own scripts do.
 #
+# **Given a FILE, it reads the conventions from that file instead** (task
+# sap.3.3): the conventions skill checks a draft before the developer agrees
+# it, and nothing is written in the project until they do. The commands still
+# run from the repository's root, which is what they were written against. A
+# FILE that does not exist is refused, never replaced by docs/CONVENTIONS.md:
+# a draft that passed on another file's merits would be agreed unchecked.
+#
+# Usage: check-conventions [FILE]
+#
 # Exit status: 0 every convention holds, 1 at least one does not, 2 it could
 # not run (not a git repository, or a timeout that is not a whole number).
 set -euo pipefail
@@ -47,14 +56,29 @@ case "$TIMEOUT" in
         exit 2 ;;
 esac
 
+draft=""
+case "$#" in
+    0) ;;
+    1)
+        draft="$1"
+        [ "${draft#/}" != "$draft" ] || draft="$PWD/$draft"
+        if [ ! -f "$draft" ]; then
+            printf '%s: no file at %s to read conventions from; nothing was checked in its place.\n' "$me" "$draft" >&2
+            exit 2
+        fi ;;
+    *)
+        printf '%s: usage: check-conventions [FILE] — one draft at most, got %s arguments.\n' "$me" "$#" >&2
+        exit 2 ;;
+esac
+
 if ! toplevel=$(git rev-parse --show-toplevel 2>/dev/null); then
     printf '%s: not inside a git repository: %s\n' "$me" "$PWD" >&2
     exit 2
 fi
 cd "$toplevel"
-file="$toplevel/docs/CONVENTIONS.md"
+file="${draft:-$toplevel/docs/CONVENTIONS.md}"
 
-if [ ! -f "$file" ]; then
+if [ -z "$draft" ] && [ ! -f "$file" ]; then
     printf '%s: no docs/CONVENTIONS.md in %s, so there is nothing to check.\n' "$me" "$toplevel"
     exit 0
 fi
