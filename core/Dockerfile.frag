@@ -90,6 +90,13 @@ USER root
 # for the sake of documentation nobody reads inside a container.
 RUN mkdir -p /usr/share/man/man1
 
+# python3-minimal is here for check-gherkin-steps (task tqt.1.1), a python3
+# script on PATH: the base image carries no python3, and nothing else in core
+# brings one (measured on 2026-12-04 by simulating this list on the pinned
+# base). The python stack still owns `python3`: its update-alternatives
+# replaces the /usr/bin/python3 symlink this installs, which was measured too,
+# and the script runs on either interpreter.
+#
 # procps is here because Codex needs `ps` to start its background server, and
 # the base image does not ship it: Codex stopped at start without it on
 # 2026-10-07 (the debt the-image-has-no-ps in the tracker). core/image.test.sh
@@ -128,6 +135,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     file \
     libssl-dev \
     procps \
+    python3-minimal \
     xz-utils \
     && rm -rf /var/lib/apt/lists/*
 
@@ -608,6 +616,12 @@ COPY core/bin/jail-common.sh /usr/local/lib/jail-common.sh
 # editor's git runs here. core/image.test.sh asserts it runs.
 COPY core/bin/check-md-size.sh /usr/local/bin/check-md-size
 RUN chmod +x /usr/local/bin/check-md-size
+
+# Finds a Gherkin step text used in more than one role (task tqt.1.1), beside
+# it, for a project to wire to its own pre-commit. python3 is declared above.
+# core/booted.test.sh runs it.
+COPY core/bin/check-gherkin-steps.py /usr/local/bin/check-gherkin-steps
+RUN chmod +x /usr/local/bin/check-gherkin-steps
 
 # The conventions guard, beside it (task sap.3.1): runs what each convention in
 # a project's docs/CONVENTIONS.md names as holding it, from the repository it

@@ -153,6 +153,10 @@ record the answer in the SRS as a test-strategy constraint:
   acceptance scenarios. This records the strategy only; it does not install or wire a runner. A later
   task must name the runner, language bindings, dependencies and CI job, and observe the exact
   `.feature` fail for missing behaviour before saying it is covered.
+  The task that wires the runner writes `Cucumber messages command: <command>` into the SRS, once,
+  naming a command that prints Cucumber's messages without running the steps — for cucumber-js,
+  `cucumber-js --dry-run --format message`. `check-gherkin-steps` reads that line to group steps by the definition
+  they bind to, which a regular expression or a parameter can hide from their text.
 - **No** — record in the SRS that `.feature` files remain documentation; native tests remain the
   project's executable suite.
 

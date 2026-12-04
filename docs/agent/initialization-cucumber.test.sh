@@ -57,6 +57,16 @@ require "$PT" 'não instala nem configura um runner' "pt-BR yes answer does not 
 require "$PT" 'Não.*registre.*SRS' "pt-BR no answer records the choice"
 require "$PT" 'testes executáveis usam' "pt-BR no answer keeps native tests executable"
 
+# Story tqt.4, task tqt.4.1: the task that wires the runner names its messages
+# command in the SRS, which is the line check-gherkin-steps reads to group
+# steps by the definition they bind to.
+require "$EN" 'task that wires the runner writes .*Cucumber messages command: <command>' \
+    "English yes answer names the line the runner's task writes"
+require "$PT" 'task que configura o runner escreve .*Cucumber messages command: <command>' \
+    "pt-BR yes answer names the line the runner's task writes"
+require "$EN" 'check-gherkin-steps.*definition' "English says check-gherkin-steps reads it to group steps by definition"
+require "$PT" 'check-gherkin-steps.*definição' "pt-BR says check-gherkin-steps reads it to group steps by definition"
+
 require "$FR" 'FR-132.*Cucumber' "the SRS contains the new requirement"
 require "$EPICS" 'FR-132.*testing strategy' "the story is mapped to the requirement"
 require "$EPICS" 'jvsl_env_agents_container-56e' \

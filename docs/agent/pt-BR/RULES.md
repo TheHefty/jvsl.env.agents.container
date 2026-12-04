@@ -112,6 +112,12 @@ Não testes escritos ao lado, e não testes escritos depois e commitados numa or
   nesse caso o runner, suas dependências e onde ele roda fazem parte da task. Nunca descreva um
   `.feature` como coberto pela CI até que esse arquivo exato esteja registrado e tenha sido visto
   falhar pelo comportamento ausente.
+- **O texto de um passo significa uma coisa só nos cenários de um projeto.** Escrito uma vez como
+  pré-condição e outra como resultado, o mesmo texto se liga a uma só definição de passo num
+  runner, que então confere o que devia preparar ou prepara o que devia conferir. O
+  `check-gherkin-steps`, no `PATH` da imagem ao lado do `check-md-size`, lê os `.feature` que o
+  git rastreia e falha nomeando cada texto usado em mais de um papel. Um projeto o liga ao seu
+  próprio pre-commit, como o `check-md-size`: nada o roda de outro jeito.
 - **Estes não são os três cenários de falha, e um não substitui o outro.** Cenários de aceite dizem
   o que a mudança precisa fazer; cenários de falha dizem como ela quebra. Uma estória carrega os
   primeiros, cada task sob ela carrega os segundos, e um arquivo `.feature` cheio de modos de falha

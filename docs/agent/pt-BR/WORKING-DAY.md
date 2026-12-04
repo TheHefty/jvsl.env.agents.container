@@ -26,6 +26,11 @@ são propostas e acordadas, e o planning só pega o que foi acordado. Um item qu
 volta para o refinement em vez de ser construído naquele dia. Uma dívida é planejada do mesmo jeito: a sua correção
 vira tasks dentro dela no refinement, e o planning oferece essas.
 
+**Uma story cujo texto de passo significa outra coisa em outro lugar não é proposta nem acordada.**
+O refinement confere os cenários de cada story contra os de todas as stories do rastreador, as
+fechadas incluídas, e um texto usado como pré-condição numa e como resultado noutra é recusado,
+nomeando as duas. Resolve-se reescrevendo o passo; nada o deixa passar.
+
 Cada cerimônia roda `needs-tracker` primeiro e para, numa linha dizendo como ligar o rastreador, num
 projeto cujo manifest não diz `"beads": true`.
 

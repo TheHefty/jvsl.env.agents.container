@@ -90,6 +90,17 @@ if [ "$kind" = story ]; then
     fi
 fi
 
+# A step's text means one thing across the project's scenarios (story tqt.2):
+# a story whose step is used in another role by any story in the tracker,
+# closed ones included, is not proposed. The refusal is check-gherkin-steps's
+# own report, naming the text and the stories.
+if [ "$kind" = story ]; then
+    # shellcheck source=core/plugin/agent-container/bin/steps-conflict.sh
+    . "$HERE/steps-conflict.sh"
+    conflict="$(steps_conflict "$(export_of | jq -sc 'map(select(._type == "issue"))')" "(proposed)" "$acc")" ||
+        refuse $'Its steps conflict with the project\'s scenarios:\n'"$conflict"
+fi
+
 id="$("$BD" create "$title" -t "$type" --parent "$parent" --labels proposed --status deferred \
     --acceptance "$(cat "$acc")" --body-file "$body" --silent)" || exit 1
 [ -n "$id" ] || { echo "refine-propose: bd created nothing for \"$title\"" >&2; exit 1; }
