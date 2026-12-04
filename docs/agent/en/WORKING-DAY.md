@@ -80,6 +80,10 @@ branch. When every task of a story is accepted and its branch exists, here or on
 the developer's word. A story whose tasks are all accepted but which has no branch — its work went
 to the default branch — is named on a line of its own, as waiting for verification, and is not
 offered to its epic.
+When the project has `docs/CONVENTIONS.md`, the review runs `check-conventions` once from the
+project root and shows the result beside the tasks. It reports a missing command or a failed
+check and continues with the review. The developer decides whether to reopen a task.
+
 **The review shows each task against the project's conventions** as well as its criterion, when
 the project has `docs/CONVENTIONS.md`. It names each convention the change departs from, and where.
 The developer decides: accepts it anyway, with the exception in their words in the acceptance note,

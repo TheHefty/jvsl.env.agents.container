@@ -455,6 +455,19 @@ case "$md_check" in
 from PATH (FR-127); core/Dockerfile.frag must install core/bin/check-md-size.sh at /usr/local/bin/check-md-size" ;;
 esac
 
+# **check-conventions is on PATH and reads the repository it is run from** (task
+# sap.3.1). The review and a project's pre-commit call it from PATH; a
+# repository with no docs/CONVENTIONS.md is the one case it passes without
+# running anything, and saying so is how it shows it looked in the right place.
+conv_check="$(docker run --rm --network none --entrypoint /bin/bash "$IMAGE" -c \
+    'd="$(mktemp -d)" && cd "$d" && git init -q && check-conventions 2>&1' || true)"
+case "$conv_check" in
+    *"no docs/CONVENTIONS.md in "*) ;;
+    *) fail "check-conventions does not run in $IMAGE: '$conv_check'. The review and a project's pre-commit \
+call it from PATH (task sap.3.1); core/Dockerfile.frag must install core/bin/check-conventions.sh at \
+/usr/local/bin/check-conventions" ;;
+esac
+
 # **jvsl-decisions is on PATH** (task djy.2.1): the developer reads what the
 # boot hooks decided with it, in a terminal of the container.
 decisions_cmd="$(docker run --rm --network none --entrypoint /bin/bash "$IMAGE" -c \

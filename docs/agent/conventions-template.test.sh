@@ -173,6 +173,23 @@ pt-BR/WORKING-DAY.md;**A review mostra cada task contra as convenções do proje
 pt-BR/WORKING-DAY.md;**Uma convenção só muda por uma task acordada no refinement**;sob uma estória ou um débito,nomeia a convenção,no pull request dessa task
 TABLE
 
+# The review and pre-commit run the guard where the project is checked (sap.3.2).
+while IFS=';' read -r file marker; do
+    case "$file" in skills/*) f="$SKILLS/${file#skills/}" ;; *) f="$ROOT/$file" ;; esac
+    check "$file: $marker" "$(tr '\n' ' ' < "$f" | grep -Fq -- "$marker" && echo yes || echo no)" "yes"
+done <<'TABLE'
+skills/review/SKILL.md;run `check-conventions` once
+skills/review/SKILL.md;Show the result beside the tasks
+en/WORKING-DAY.md;the review runs `check-conventions` once
+en/WORKING-DAY.md;shows the result beside the tasks
+pt-BR/WORKING-DAY.md;a review roda `check-conventions` uma vez
+pt-BR/WORKING-DAY.md;mostra o resultado junto das tasks
+en/INITIALIZATION.md;`.githooks/pre-commit` calls `check-conventions` from `PATH`
+en/INITIALIZATION.md;explain that the agent container provides it
+pt-BR/INITIALIZATION.md;`.githooks/pre-commit` chama `check-conventions` pelo `PATH`
+pt-BR/INITIALIZATION.md;explique que o container dos agentes fornece o comando
+TABLE
+
 if [ "$failures" -gt 0 ]; then
     echo "conventions-template.test: $failures failure(s)"
     exit 1

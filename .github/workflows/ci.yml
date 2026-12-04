@@ -604,6 +604,18 @@ jobs:
       - name: the size check can actually fail
         run: bash core/bin/check-md-size.test.sh
 
+  check-conventions:
+    needs: changes
+    if: needs.changes.outputs.scope != 'docs-only'
+    # A project's conventions guard. It fails without anybody noticing three
+    # ways: green having checked nothing, a hook held open by a command that
+    # does not come back, or commands run in the wrong tree.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: check-conventions runs what each convention names, and fails naming the convention
+        run: bash core/bin/check-conventions.test.sh
+
   core-build:
     needs: changes
     if: needs.changes.outputs.scope != 'docs-only' && needs.changes.outputs.image == 'yes'
@@ -1026,7 +1038,7 @@ jobs:
   # The one check branch protection requires. Named so it never changes.
   ci-green:
     if: always()
-    needs: [changes, ci-scripts, agent-rules, agent-docs, bash-syntax, git-credential-helper, state-ownership, editor-leftovers, editor-extensions, editor-settings, ai-memory, measures, reaper, nested-docker, beads, gradle-defaults, jail-wrappers, agent-state-dirs, agent-skills, compose-versions, image-fields, php-keyring, devcontainer-metadata, md-size, core-build, core-booted, discover-stacks, stack-build, declared-extensions, lint, typecheck, unit, package, integration, the-move, guard-is-sound, nothing-was-dropped]
+    needs: [changes, ci-scripts, agent-rules, agent-docs, bash-syntax, git-credential-helper, state-ownership, editor-leftovers, editor-extensions, editor-settings, ai-memory, measures, reaper, nested-docker, beads, gradle-defaults, jail-wrappers, agent-state-dirs, agent-skills, compose-versions, image-fields, php-keyring, devcontainer-metadata, md-size, check-conventions, core-build, core-booted, discover-stacks, stack-build, declared-extensions, lint, typecheck, unit, package, integration, the-move, guard-is-sound, nothing-was-dropped]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

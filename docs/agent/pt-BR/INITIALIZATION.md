@@ -224,6 +224,10 @@ planejado antes é construído segundo o que o agente calhou de escolher, e toda
 é ajustada a isso e não ao que foi acordado. Um projeto inicializado antes de este gate existir não
 recebe o documento por suposição; como ele recebe um é um passo posterior, próprio.
 
+Quando as convenções estão acordadas, o `.githooks/pre-commit` chama `check-conventions` pelo `PATH`,
+assim como chama `check-md-size`. Se `check-conventions` estiver ausente, explique que o container dos agentes fornece o comando
+e faça o hook falhar. Se a verificação falhar, devolva o código de saída ao Git.
+
 **Quando as convenções estão acordadas, o `CLAUDE.md` do projeto importa `@docs/CONVENTIONS.md`**,
 como importa o `docs/RULES.md`, então elas são lidas em toda sessão. É um import e não um link porque
 as convenções valem para toda mudança que o agente escreve, não para a ocasional: um link é lido

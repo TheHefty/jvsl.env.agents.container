@@ -217,6 +217,10 @@ planned first is built to whatever the agent happened to choose, and every story
 fitted to that rather than to what was agreed. A project initialized before this gate existed is
 not given the document by assumption; how it gets one is a later step of its own.
 
+Once the conventions are agreed, the project's `.githooks/pre-commit` calls `check-conventions` from `PATH`,
+as it calls `check-md-size`. If `check-conventions` is missing, explain that the agent container provides it
+and fail the hook. Pass a failing check's exit status back to Git.
+
 **Once the conventions are agreed, the project's `CLAUDE.md` imports `@docs/CONVENTIONS.md`**, as it
 imports `docs/RULES.md`, so they are read in every session. It is an import and not a link because
 the conventions apply to every change the agent writes, not to the occasional one: a link is read
