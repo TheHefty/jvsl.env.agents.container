@@ -111,6 +111,12 @@ order.
   case the runner, its dependencies and where it runs are part of the task. Never describe a
   `.feature` as CI-enforced until that exact file is registered and observed failing for the
   missing behaviour.
+- **A step's text means one thing across a project's scenarios.** Written once as a precondition
+  and once as an outcome, the same text binds to one step definition in a runner, which then
+  checks what it should set up or sets up what it should check. `check-gherkin-steps`, on the
+  image's `PATH` beside `check-md-size`, reads the `.feature` files git tracks and fails naming
+  each text used in more than one role. A project wires it to its own pre-commit, as with
+  `check-md-size`: nothing runs it otherwise.
 - **These are not the three failure scenarios, and the two do not substitute for each other.**
   Acceptance scenarios say what the change must do; failure scenarios say how it breaks. A story
   carries the first, each task under it carries the second, and a `.feature` file full of failure
