@@ -28,6 +28,8 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 stubs "$work/bin"
 export BD_CALLS="$work/calls"
+# The real check, as the image installs it on PATH.
+export CHECK_GHERKIN_STEPS="$HERE/../../../bin/check-gherkin-steps.py"
 EXPORT="$work/export.jsonl"
 
 item p-task task deferred 2 '["proposed"]' "c"
@@ -66,6 +68,27 @@ check "a rejection with no reason is refused, writing nothing" "$(run refine-rej
 check "a rejection closes, with its reason" "$(run refine-reject p-task 'covered by the review story')" "0"
 check "as a close carrying the reason" "$(has $'^close\tp-task\t--reason\tRejected in refinement: covered by the review story$')" "1"
 check "and never a delete" "$(has '^delete')" "0"
+
+# --- a step's text means one thing across the project's scenarios (story tqt.2,
+# task tqt.2.1): agreement checks again, because a proposal's acceptance can be
+# changed with bd update between its proposal and its agreement. The ways it
+# fails: the check missing and skipped; another pair's conflict, or s1 matched
+# inside s10, refusing this one; a closed story not read.
+item built feature closed 2 null $'Feature: built\n  Scenario: b\n    Given the image is built'
+item p-edited feature deferred 2 '["proposed"]' $'Feature: e\n  Scenario: e\n    When it runs\n    Then the image is built'
+item o1 feature open 2 null $'Feature: o1\n  Scenario: o\n    Given the cache is warm'
+item o10 feature open 2 null $'Feature: o10\n  Scenario: o\n    Then the cache is warm'
+item o feature deferred 2 '["proposed"]' $'Feature: o\n  Scenario: o\n    Then it is so'
+check "a story changed by bd update into a conflict with a closed one is refused, writing nothing" \
+    "$(run refine-agree p-edited) $(calls)" "1 0"
+check "  naming the text" "$(grep -c '"the image is built"' "$work/out")" "1"
+check "  and the other story by id" "$(grep -c 'at built' "$work/out")" "1"
+check "another pair's conflict lets an unrelated story through, even one whose id is inside theirs" \
+    "$(run refine-agree o)" "0"
+check "with check-gherkin-steps missing, a story is refused, writing nothing" \
+    "$(CHECK_GHERKIN_STEPS=no-such-check-gherkin-steps run refine-agree p-story) $(calls)" "1 0"
+check "  saying the command is missing" "$(grep -c 'check-gherkin-steps' "$work/out")" "1"
+check "a task needs no step check" "$(CHECK_GHERKIN_STEPS=no-such-check-gherkin-steps run refine-agree p-task)" "0"
 
 if [ "$failures" -gt 0 ]; then
     echo "refine-agree.test: $failures failure(s)"
