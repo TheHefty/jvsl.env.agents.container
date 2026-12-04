@@ -31,11 +31,14 @@ It lists:
 - proposals awaiting agreement;
 - agreed stories with no agreed task (nothing in a planning can come from them yet);
 - agreed debts with no agreed task (their fix is not planned yet);
-- stories and debts **awaiting verification**: their tasks are done, and none is open;
+- stories and debts **awaiting verification**: their tasks are done, and none is open — each with what the verification reports say failed or is missing;
+- stories and debts **verified by the reports**: they passed every scenario in every project they were requested for, and it has just closed them;
 - tasks with no done criterion (the planning would refuse them);
 - what tomorrow's planning can already pick.
 
-**Awaiting verification is not work to plan.** For each one, ask the developer whether it was verified live. With a yes, run `${CLAUDE_PLUGIN_ROOT}/bin/refine-verify <id> "<how it was verified>"`, in the developer's words: it labels the item verified and closes it with them as the reason. `bd close` refuses a story or a debt that is not verified, so do not reach for it here. Otherwise leave it as it is. Never propose a task for it to get it off the list.
+**What passed everywhere is already closed.** Running the agenda reads the reports the `verify` skill wrote in other projects: an item whose every scenario passed in every project it was requested for, at the release of that project's latest request, is verified and closed through `refine-verify`, the reports cited as the reason. Tell the developer each one it lists under *Verified by the reports*, and each line it marks as not closed.
+
+**Awaiting verification is not work to plan.** Tell the developer, for each one, what the agenda lists under it: a scenario failed, a project that has not reported, a container that checked nothing. Then ask the developer whether it was verified live. With a yes, run `${CLAUDE_PLUGIN_ROOT}/bin/refine-verify <id> "<how it was verified>"`, in the developer's words: it labels the item verified and closes it with them as the reason. `bd close` refuses a story or a debt that is not verified, so do not reach for it here. Otherwise leave it as it is. Never propose a task for it to get it off the list.
 
 Ask the developer what to refine: something from the agenda, or a new idea of theirs.
 

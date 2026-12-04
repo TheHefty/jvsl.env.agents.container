@@ -100,6 +100,13 @@ débito como qualquer outra mudança. O critério dela nomeia a convenção e o 
 desenvolvedor pelo `review-drop`, que diz por quê; o próprio `bd` recusa fechar uma task que o
 review não deixou passar.
 
+**Uma story ou uma dívida é verificada ao vivo, e os relatórios podem dizer isso.** No refinamento,
+aquela cujo cenário passou, todos eles, em todo projeto em que foi pedida, na release do pedido mais
+recente daquele projeto, como a skill `verify` relatou lá, é fechada pela agenda via `refine-verify`,
+com os relatórios citados como motivo. Qualquer coisa aquém disso — uma falha, um cenário não
+aplicável, um projeto que não relatou — é listada com o que falta, e só fecha com o sim do
+desenvolvedor.
+
 ## O diário
 
 A retro **nunca é pulada**. Num dia curto ela é curta, mas roda. O agente relata quatro coisas: o

@@ -68,7 +68,8 @@ item t-m2 task open 2 null "c"; dep t-m2 s-more parent-child
 item s-rejected feature open 2 null "Scenario: x"
 item t-r task closed 2 null "c"; dep t-r s-rejected parent-child; reason t-r "$rejected"
 
-out="$(TRACKER_EXPORT="$EXPORT" bash "$HERE/refine-candidates")"
+# No verification queue: what the reports close is refine-candidates-reports.test.sh's.
+out="$(TRACKER_EXPORT="$EXPORT" VERIFY_ROOT="$work/no-queue" bash "$HERE/refine-candidates")"
 section() { printf '%s\n' "$out" | awk -v h="## $1" '$0 == h {on = 1; next} /^## / {on = 0} on && /^- / {print $2}' | paste -sd' ' -; }
 
 check "open proposals await agreement, a task proposed under a debt among them" "$(section 'Awaiting agreement')" "p-task t-dp"
