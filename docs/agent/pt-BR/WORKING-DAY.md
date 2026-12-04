@@ -85,9 +85,32 @@ Quando todas as tasks de uma story estão aceitas e a branch dela existe, aqui o
 aberto com a palavra do desenvolvedor. Uma story com todas as tasks aceitas mas sem branch — o
 trabalho dela foi para a branch padrão — é nomeada numa linha própria, como aguardando verificação,
 e não é oferecida ao seu epic. O
+Quando o projeto tem `docs/CONVENTIONS.md`, a review roda `check-conventions` uma vez a partir
+da raiz do projeto e mostra o resultado junto das tasks. Se o comando estiver ausente ou a
+verificação falhar, a review informa o resultado e continua. O desenvolvedor decide se reabre
+uma task.
+
+**A review mostra cada task contra as convenções do projeto** além do critério dela, quando o
+projeto tem `docs/CONVENTIONS.md`. Ela nomeia cada convenção da qual a mudança se afasta, e onde. O
+desenvolvedor decide: aceita mesmo assim, com a exceção nas palavras dele na nota de aceite, ou
+reabre com a convenção como o que falta. O agente não bloqueia nada; nomear o afastamento é toda a
+parte dele. Um projeto sem `docs/CONVENTIONS.md` é revisado como antes, e a review diz uma vez que
+não há convenções contra as quais conferir.
+
+**Uma convenção só muda por uma task acordada no refinement**, proposta sob uma estória ou um
+débito como qualquer outra mudança. O critério dela nomeia a convenção e o que ela vira, e o
+`docs/CONVENTIONS.md` muda no pull request dessa task, depois de o desenvolvedor acordá-la.
+
 `review-reopen` guarda o que falta. Uma task que não vai ser feita é descartada com o sim do
 desenvolvedor pelo `review-drop`, que diz por quê; o próprio `bd` recusa fechar uma task que o
 review não deixou passar.
+
+**Uma story ou uma dívida é verificada ao vivo, e os relatórios podem dizer isso.** No refinamento,
+aquela cujo cenário passou, todos eles, em todo projeto em que foi pedida, na release do pedido mais
+recente daquele projeto, como a skill `verify` relatou lá, é fechada pela agenda via `refine-verify`,
+com os relatórios citados como motivo. Qualquer coisa aquém disso — uma falha, um cenário não
+aplicável, um projeto que não relatou — é listada com o que falta, e só fecha com o sim do
+desenvolvedor.
 
 ## O diário
 

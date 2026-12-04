@@ -204,7 +204,7 @@ para sempre.
 
 Uma vez que as oito perguntas estão resolvidas, prossiga no modo escolhido para dentro da cadeia em
 [Fluxo de trabalho](WORKFLOW.md): o grilling do termo de abertura primeiro — completo para um
-projeto novo, os termos do engajamento para um de sustentação — depois a SRS, depois as estórias.
+projeto novo, os termos do engajamento para um de sustentação — depois a SRS, depois as convenções, depois as estórias.
 
 **O grilling da SRS inclui a sua seção Segurança**, disposta no
 [modelo de SRS](SRS-TEMPLATE.md), e ela passa pelo grilling como o resto em vez de ser preenchida.
@@ -216,6 +216,27 @@ verdade para ela ser a certa — e o usuário escolhe. Por fim, pergunte o que �
 controles escolhidos deixam aberto, de propósito, e por quê. A SRS não passa pelo seu gate enquanto
 faltar qualquer uma das três partes; o agente nomeia a parte que falta e não pede acordo até ela ser
 escrita, ou até o usuário dizer numa frase que ela não tem nada.
+
+**O `docs/CONVENTIONS.md` é proposto quando a SRS está acordada**, a partir do [modelo de
+convenções](CONVENTIONS-TEMPLATE.md), e o desenvolvedor o acorda no seu próprio gate, como o
+`docs/RULES.md`. Ele guarda como o código deste projeto é escrito — nomes e formatação, erros e
+mensagens, comentários e testes, logs e dependências — cada convenção com o seu motivo, um arquivo
+real que a segue e o que a garante. O agente escreve a proposta a partir da stack que a SRS escolheu
+e do código que já existe, nunca de gosto: uma convenção que o código ainda não segue é proposta
+como uma, e isso é dito. Nenhum épico é escrito antes de o desenvolvedor acordá-lo. Um épico
+planejado antes é construído segundo o que o agente calhou de escolher, e toda estória depois dele
+é ajustada a isso e não ao que foi acordado. Um projeto inicializado antes de este gate existir não
+recebe o documento por suposição; como ele recebe um é um passo posterior, próprio.
+
+Quando as convenções estão acordadas, o `.githooks/pre-commit` chama `check-conventions` pelo `PATH`,
+assim como chama `check-md-size`. Se `check-conventions` estiver ausente, explique que o container dos agentes fornece o comando
+e faça o hook falhar. Se a verificação falhar, devolva o código de saída ao Git.
+
+**Quando as convenções estão acordadas, o `CLAUDE.md` do projeto importa `@docs/CONVENTIONS.md`**,
+como importa o `docs/RULES.md`, então elas são lidas em toda sessão. É um import e não um link porque
+as convenções valem para toda mudança que o agente escreve, não para a ocasional: um link é lido
+quando alguém lembra, e uma convenção que o agente não leu é uma que ele não segue. Não antes de
+acordadas: importar um rascunho faz ele valer antes de o desenvolvedor dizer sim.
 
 **O `docs/ARCHITECTURE.md` é escrito quando o termo de abertura e a SRS estão acordados**, antes do
 primeiro épico, a partir da [instrução de arquitetura](ARCHITECTURE.md). **Ele não é um gate**:

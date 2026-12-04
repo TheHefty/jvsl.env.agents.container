@@ -85,9 +85,30 @@ branch. When every task of a story is accepted and its branch exists, here or on
 the developer's word. A story whose tasks are all accepted but which has no branch — its work went
 to the default branch — is named on a line of its own, as waiting for verification, and is not
 offered to its epic.
+When the project has `docs/CONVENTIONS.md`, the review runs `check-conventions` once from the
+project root and shows the result beside the tasks. It reports a missing command or a failed
+check and continues with the review. The developer decides whether to reopen a task.
+
+**The review shows each task against the project's conventions** as well as its criterion, when
+the project has `docs/CONVENTIONS.md`. It names each convention the change departs from, and where.
+The developer decides: accepts it anyway, with the exception in their words in the acceptance note,
+or reopens it with the convention as what is missing. The agent blocks nothing; the departure named
+is the whole of its part. A project with no `docs/CONVENTIONS.md` is reviewed as before, and the
+review says once that there are no conventions to check against.
+
+**A convention changes only through a task agreed at the refinement**, proposed under a story or a
+debt like any other change. Its criterion names the convention and what it becomes, and
+`docs/CONVENTIONS.md` changes in that task's pull request, after the developer agrees it.
+
 `review-reopen` keeps what is missing. A task that will not be done is dropped on the developer's
 yes with `review-drop`, which says why; `bd` itself refuses to close a task the review has not let
 through.
+
+**A story or a debt is verified live, and the reports can say so.** At refinement, one whose every
+scenario passed in every project it was requested for, at the release of that project's latest
+request, as the `verify` skill reported there, is closed by the agenda through `refine-verify`, the
+reports cited as the reason. Anything short of that — a failure, a scenario not applicable, a project
+that has not reported — is listed with what is missing, and closes only on the developer's yes.
 
 ## The journal
 

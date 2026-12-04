@@ -314,7 +314,11 @@ Most do not. Everything else in these rules is unchanged for them.
   will not close a `feature` or a `bug` unless it is `verified` or a rejected `proposed` draft. At
   the refine's "Awaiting verification", on the developer's yes,
   `refine-verify <id> "<how it was verified>"` labels it and closes it with their words as the
-  reason. An epic closes with `bd close` once none of its children is open; the wrapper refuses it
+  reason. **It also closes without that yes when the reports say it passed everywhere:** every
+  scenario passed in every project it was requested for, at the release of that project's latest
+  request, as the `verify` skill reported there. The refine's agenda closes it through the same
+  `refine-verify`, citing the reports as the reason. A failure, a scenario not applicable, a project
+  that has not reported or a container that checked nothing leaves it to the developer's word. An epic closes with `bd close` once none of its children is open; the wrapper refuses it
   while one is.
 - **A problem found along the way is recorded only with a yes.** Ask first, every time. After a yes,
   record it as a debt, `bd create --type bug --labels defect`, with the debt template's sections.

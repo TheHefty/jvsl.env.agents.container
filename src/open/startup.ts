@@ -8,6 +8,7 @@ import { projectContainer } from '../build/command.ts'
 import { findGradleBuildsFor, gradleVersion } from '../build/gradle.ts'
 import { dockerFor } from '../host/docker.ts'
 import { prepare } from './command.ts'
+import { offerConventions } from './conventions.ts'
 import { HANDOVER_KEY, handoverFolder, startupAction } from './handover.ts'
 import { olderCopyNotice } from './older-copy.ts'
 import { MANIFEST } from '../shared/stack-manifest.ts'
@@ -81,6 +82,20 @@ export async function startup(
     write(['brainstorm: reopening the ideas folder in the Brainstorm container'])
     await vscode.commands.executeCommand(REOPEN_COMMAND)
     return
+  }
+  if (project.kind !== 'none' && folder !== undefined) {
+    // A folder opened in VS Code may have no connection to this extension.
+    const files = filesFor(project)
+    if (files.exists(MANIFEST)) {
+      void offerConventions(
+        folder,
+        files,
+        { get: (key) => context.globalState.get<boolean>(key), update: (key, value) => context.globalState.update(key, value) },
+        (message) => { void vscode.window.showInformationMessage(message) },
+      ).catch((error: unknown) => {
+        write([`conventions: could not offer the skill: ${String(error)}`])
+      })
+    }
   }
   if (action !== 'prepare') {
     write(['open flow: nothing written: this folder was opened, not asked to be prepared. Open in container, from the panel, prepares it.'])

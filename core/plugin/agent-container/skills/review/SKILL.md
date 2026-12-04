@@ -45,6 +45,11 @@ Under **Stories ready for their epic** it names each story whose tasks are all a
 
 Under **Stories with no branch, waiting for verification** it names each story whose tasks are all accepted but which has no `story/<epic>/<story>` branch: its work went to the default branch, so there is nothing to merge into the epic, and it waits to be verified at refinement. Tell the developer; do not offer it to its epic. If it lists **Stories whose branch was not checked**, say why, in its words.
 
+If the project has `docs/CONVENTIONS.md`, run `check-conventions` once from the project root.
+Show the result beside the tasks. If the command is missing, say that the agent container
+provides it. If the check fails, show its output and continue the review. Reopening a task
+remains the developer's decision.
+
 ## 4. For each task
 
 1. **Show what changed against its done criterion.** Show the files, the tests, and the behaviour.
@@ -52,6 +57,8 @@ Under **Stories with no branch, waiting for verification** it names each story w
    - Without one: `git log` and `git diff` on the branch the work is on. Note that the PR should be recorded with `bd update <id> --set-metadata pr=<n>` once it is opened.
 
    Say plainly where it falls short of the criterion, and walk through it with them when they ask.
+
+   **Against the project's conventions.** When the project has `docs/CONVENTIONS.md`, show the task against it too: read the change, and name each convention it departs from, and where, as `path:line`. The developer decides: accept anyway, with the exception in their words in the acceptance note, or reopen it with the convention as what is missing. You block nothing: naming the departure is the whole of your part. A project with no `docs/CONVENTIONS.md` is reviewed as before; say once, at the start of the review, that it has no conventions to check against.
 2. **The developer decides:**
    - **Accept**, on their word, with a comment only if they give one:
      ```bash

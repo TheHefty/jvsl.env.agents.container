@@ -31,11 +31,14 @@ It lists:
 - proposals awaiting agreement;
 - agreed stories with no agreed task (nothing in a planning can come from them yet);
 - agreed debts with no agreed task (their fix is not planned yet);
-- stories and debts **awaiting verification**: their tasks are done, and none is open;
+- stories and debts **awaiting verification**: their tasks are done, and none is open — each with what the verification reports say failed or is missing;
+- stories and debts **verified by the reports**: they passed every scenario in every project they were requested for, and it has just closed them;
 - tasks with no done criterion (the planning would refuse them);
 - what tomorrow's planning can already pick.
 
-**Awaiting verification is not work to plan.** For each one, ask the developer whether it was verified live. With a yes, run `${CLAUDE_PLUGIN_ROOT}/bin/refine-verify <id> "<how it was verified>"`, in the developer's words: it labels the item verified and closes it with them as the reason. `bd close` refuses a story or a debt that is not verified, so do not reach for it here. Otherwise leave it as it is. Never propose a task for it to get it off the list.
+**What passed everywhere is already closed.** Running the agenda reads the reports the `verify` skill wrote in other projects: an item whose every scenario passed in every project it was requested for, at the release of that project's latest request, is verified and closed through `refine-verify`, the reports cited as the reason. Tell the developer each one it lists under *Verified by the reports*, and each line it marks as not closed.
+
+**Awaiting verification is not work to plan.** Tell the developer, for each one, what the agenda lists under it: a scenario failed, a project that has not reported, a container that checked nothing. Then ask the developer whether it was verified live. With a yes, run `${CLAUDE_PLUGIN_ROOT}/bin/refine-verify <id> "<how it was verified>"`, in the developer's words: it labels the item verified and closes it with them as the reason. `bd close` refuses a story or a debt that is not verified, so do not reach for it here. Otherwise leave it as it is. Never propose a task for it to get it off the list.
 
 Ask the developer what to refine: something from the agenda, or a new idea of theirs.
 
@@ -70,6 +73,8 @@ ${CLAUDE_PLUGIN_ROOT}/bin/refine-propose task <story-or-debt-id> "<title>" <body
 - A task's acceptance is its done criterion.
 
 **A debt is like a story**: its fix is proposed as tasks under it, the debt's regression scenario playing the part a story's scenarios play.
+
+**A convention changes only through a task.** A new convention, or a change to one in `docs/CONVENTIONS.md`, is proposed as a task under a story or a debt, like any other change. Its criterion names the convention and what it becomes. `docs/CONVENTIONS.md` changes in that task's pull request, after the developer agrees the task, and never at the refinement itself. A project with no `docs/CONVENTIONS.md` refines as before.
 
 The script refuses a story outside an agreed epic, a task outside an agreed story or debt, a task with no criterion, a story with no scenario, a story whose body does not say whether it changes the threat model, a story in a project whose SRS has no Security section, and a story under an epic agreed after the deadline-and-hours rule whose description does not answer it with `Deadline and hours: <effect>` or `Deadline and hours: none — <why>`. Fix what it names; a missing answer goes back to the developer — the epic's answer is its SRS amendment's, never filled in here.
 

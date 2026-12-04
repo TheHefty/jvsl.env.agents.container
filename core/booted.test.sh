@@ -473,18 +473,18 @@ bwrap's own; a mount-point error under /usr means a toolchain path the image nev
         cd /tmp
         codex="$(codex debug prompt-input 2>/dev/null)"
         opencode="$(XDG_CACHE_HOME=/tmp/opencode-cache opencode debug skill 2>/dev/null)"
-        for skill in planning review retro refine project-report study split-markdown; do
+        for skill in planning review retro refine project-report study split-markdown conventions; do
             printf "%s\n" "$codex" | grep -Eq "r[0-9]+/$skill/SKILL.md" \
                 || { echo "Codex did not discover $skill in ~/.agents/skills"; exit 1; }
             printf "%s\n" "$opencode" | grep -Fq "\"location\": \"/config/.agents/skills/$skill/SKILL.md\"" \
                 || { echo "OpenCode did not discover $skill in ~/.agents/skills"; exit 1; }
         done
-        echo "codex=6 opencode=6"
+        echo "codex=8 opencode=8"
     ' 2>&1)" || { echo "--- skill discovery through the jail ---" >&2; printf '%s\n' "$skills_out" | tail -20 >&2
-                  fail "Codex and OpenCode do not both discover all six image skills through their jailed paths"; }
-    [ "$skills_out" = "codex=6 opencode=6" ] \
+                  fail "Codex and OpenCode do not both discover all eight image skills through their jailed paths"; }
+    [ "$skills_out" = "codex=8 opencode=8" ] \
         || fail "unexpected skill-discovery result through the jail: $skills_out"
-    echo "booted.test: Codex and OpenCode discover all six image skills through the jail"
+    echo "booted.test: Codex and OpenCode discover all eight image skills through the jail"
   fi
 
     readonly_out="$(jail_run 'touch /config/.agents/skills/.jail-write-probe' 2>&1 || true)"
