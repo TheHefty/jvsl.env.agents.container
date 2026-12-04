@@ -73,8 +73,49 @@ en|Naming and formatting,Errors and messages,Comments and tests,Logs and depende
 pt-BR|Nomes e formatação,Erros e mensagens,Comentários e testes,Logs e dependências|Um exemplo: substitua-o
 TABLE
 
+# The gate (task sap.1.2). The ways that fails, in each language:
+#
+#   - **INITIALIZATION.md loses the gate**, so a project initialized in that
+#     language goes from its SRS to its first epic with no conventions agreed.
+#   - **the gate sits at the wrong point**: before the SRS's Security grilling,
+#     which it follows, or after "Ending initialization", by which time the
+#     first epic may be written.
+#   - **WORKFLOW.md's chain does not name it**: the table, the opening list or
+#     the count of gates still says the old chain, and whoever reads the table
+#     skips the gate the prose describes.
+#
+# lang ; INITIALIZATION's SRS-grilling paragraph ; its closing heading ; the gate's
+#   own words ; "no epic before" ; WORKFLOW's table row ; its opening list ; the count
+# (';' because a table row holds '|')
+while IFS=';' read -r lang srs_mark end_mark gate_mark no_epic row chain count; do
+    init="$ROOT/$lang/INITIALIZATION.md"
+    flow="$ROOT/$lang/WORKFLOW.md"
+    line_of() { { grep -nF -m1 -- "$1" "$2" || true; } | cut -d: -f1; }
+    srs_at="$(line_of "$srs_mark" "$init")"
+    gate_at="$(line_of "$gate_mark" "$init")"
+    end_at="$(line_of "$end_mark" "$init")"
+    check "$lang: INITIALIZATION.md has the conventions gate" "$([ -n "$gate_at" ] && echo yes || echo no)" "yes"
+    check "$lang: the gate comes after the SRS grilling and before the end of initialization" \
+        "$([ -n "$gate_at" ] && [ -n "$srs_at" ] && [ -n "$end_at" ] && [ "$srs_at" -lt "$gate_at" ] && [ "$gate_at" -lt "$end_at" ] && echo yes || echo no)" "yes"
+    gate_para="$(awk -v s="${gate_at:-0}" 'NR >= s && s > 0 { if ($0 == "") exit; print }' "$init")"
+    check "$lang: the gate proposes docs/CONVENTIONS.md from the template" \
+        "$(grep -qF 'docs/CONVENTIONS.md' <<<"$gate_para" && grep -qF '(CONVENTIONS-TEMPLATE.md)' <<<"$gate_para" && echo yes || echo no)" "yes"
+    check "$lang: the gate holds back the first epic" "$(grep -qF "$no_epic" <<<"$gate_para" && echo yes || echo no)" "yes"
+    srs_row="$(line_of '| **SRS** |' "$flow")"
+    conv_row="$(line_of "$row" "$flow")"
+    check "$lang: WORKFLOW.md's chain has the conventions row right after the SRS's" \
+        "$([ -n "$srs_row" ] && [ -n "$conv_row" ] && [ "$conv_row" -eq $((srs_row + 1)) ] && echo yes || echo no)" "yes"
+    check "$lang: WORKFLOW.md's conventions row points at the template" \
+        "$(grep -F -- "$row" "$flow" | grep -qF 'docs/CONVENTIONS.md' && echo yes || echo no)" "yes"
+    check "$lang: WORKFLOW.md lists the conventions in the chain" "$(grep -qF -- "$chain" "$flow" && echo yes || echo no)" "yes"
+    check "$lang: WORKFLOW.md counts the conventions gate" "$(grep -qF -- "$count" "$flow" && echo yes || echo no)" "yes"
+done <<'TABLE'
+en;**The SRS grilling includes its Security section**;## Ending initialization;**`docs/CONVENTIONS.md` is proposed once the SRS is agreed**;No epic is written before;| **Conventions** |;charter, SRS, conventions, epic, story, task, code;Five documents, five gates.
+pt-BR;**O grilling da SRS inclui a sua seção Segurança**;## Encerrando a inicialização;**O `docs/CONVENTIONS.md` é proposto quando a SRS está acordada**;Nenhum épico é escrito antes;| **Convenções** |;termo de abertura, SRS, convenções, épico, estória, task, código;Cinco documentos, cinco gates.
+TABLE
+
 if [ "$failures" -gt 0 ]; then
     echo "conventions-template.test: $failures failure(s)"
     exit 1
 fi
-echo "conventions-template.test: the conventions template exists in both languages, with its four sections, and every convention carries Rule:, Why:, Example: and Held by: in English, held by a command or review only, and marked as an example to replace."
+echo "conventions-template.test: the conventions template exists in both languages, with its four sections, and every convention carries Rule:, Why:, Example: and Held by: in English, held by a command or review only, and marked as an example to replace; INITIALIZATION.md and WORKFLOW.md, in both languages, place its gate after the SRS and before the first epic."
