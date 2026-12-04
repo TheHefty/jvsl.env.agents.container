@@ -8,8 +8,16 @@
 # planning's check reads it so) and is completed. Refused, writing nothing: an id
 # that is neither, one that is closed, and a task with no done criterion. Then
 # each is read back, and an agreement bd left half done is said and fails.
+#
+# A story is checked again against every story's scenarios in the tracker (story
+# tqt.2): its acceptance may have been changed with bd update since it was
+# proposed, and a step used in another role elsewhere refuses it, writing
+# nothing for any id given.
 set -uo pipefail
 
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=core/plugin/agent-container/bin/steps-conflict.sh
+. "$HERE/steps-conflict.sh"
 BD="${REVIEW_BD:-bd}"
 if [ -n "${TRACKER_EXPORT:-}" ]; then export_of() { cat "$TRACKER_EXPORT"; }; else export_of() { bd export; }; fi
 [ "$#" -ge 1 ] || { echo "usage: refine-agree <id>..." >&2; exit 2; }
@@ -26,6 +34,9 @@ for id in "$@"; do
     esac
     if [ "$status" != deferred ] && [ "$labelled" != yes ]; then echo "$id: not a proposal, so there is nothing to agree"; exit 1; fi
     if [ "$type" = task ] && [ "$crit" != yes ]; then echo "$id: a task with no done criterion — write one first, or the planning will refuse it"; exit 1; fi
+    if [ "$type" = feature ]; then
+        conflict="$(steps_conflict "$items" "$id")" || { echo "$id: not agreed, its steps conflict with the project's scenarios:"; echo "$conflict"; exit 1; }
+    fi
     plan+=("$id $status $labelled")
 done
 

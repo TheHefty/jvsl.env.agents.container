@@ -73,6 +73,8 @@ ${CLAUDE_PLUGIN_ROOT}/bin/refine-propose task <story-or-debt-id> "<title>" <body
 
 The script refuses a story outside an agreed epic, a task outside an agreed story or debt, a task with no criterion, a story with no scenario, a story whose body does not say whether it changes the threat model, a story in a project whose SRS has no Security section, and a story under an epic agreed after the deadline-and-hours rule whose description does not answer it with `Deadline and hours: <effect>` or `Deadline and hours: none — <why>`. Fix what it names; a missing answer goes back to the developer — the epic's answer is its SRS amendment's, never filled in here.
 
+**A story whose step text is used in another role by any story in the tracker is refused too**, closed stories included — `Given the image is built` in one and `Then the image is built` in another. The refusal is `check-gherkin-steps`'s own report, naming the text and the stories. **It is resolved by rewriting the step**, with the developer, so a precondition and an outcome are two texts: nothing lets a conflict through, and a story is never proposed around one. `refine-agree` checks again, since a `bd update` can bring a conflict in after the proposal. If `check-gherkin-steps` is missing, both refuse and say so: rebuild the container rather than going without.
+
 ## 5. The developer's word
 
 Show each proposal and let the developer answer:
