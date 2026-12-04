@@ -42,6 +42,7 @@ as "the epic above", it now links to it by name, because "above" stopped meaning
 | [the agent can measure the editor's processes and state](the-agent-can-measure-the-editors-processes-and-state.md) |
 | [an SRS change is agreed knowing what it does to the charter's deadline and hours](an-srs-change-is-agreed-knowing-what-it-does-to-the-charters-deadline-and-hours.md) |
 | [a project's code conventions are agreed in a document the agent works by](a-projects-code-conventions-are-agreed-in-a-document-the-agent-works-by.md) |
+| [a step's text means one thing across a project's scenarios](a-steps-text-means-one-thing-across-a-projects-scenarios.md) |
 
 [Epics named but not decomposed](epics-named-but-not-decomposed.md) — the list kept so the first
 release did not close the door on them, now closed out.
