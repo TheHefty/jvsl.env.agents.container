@@ -1,7 +1,7 @@
 # Workflow
 
 How a project built on this template gets from "we should build X" to merged code. It is a chain —
-charter, SRS, epic, story, task, code — and every link is a document agreed with the user before
+charter, SRS, conventions, epic, story, task, code — and every link is a document agreed with the user before
 the next one is written. The chain is the point: each link is cheap to change and expensive to
 skip, and a decision made at the wrong link is a decision nobody can find later.
 
@@ -18,11 +18,12 @@ Paths outside this folder are written as code rather than as links, for the reas
 | Link | Produced by | Lives in | Agreed before |
 |---|---|---|---|
 | **Charter** | a grilling at initialization | `docs/CHARTER.md` | the SRS is written |
-| **SRS** | a grilling at initialization | `docs/SRS.md` | any story is written |
+| **SRS** | a grilling at initialization | `docs/SRS.md` | the conventions are proposed |
+| **Conventions** | a proposal from the SRS's stack and the code, at initialization | `docs/CONVENTIONS.md` | any epic is written |
 | **Story** | a grilling, one per story | `docs/PLANNING/<epic>/<story>/OVERVIEW.md` and `<story>.feature` | its tasks are written |
 | **Task** | a grilling, one per task | `docs/PLANNING/<epic>/<story>/tasks/<slug>.md` | its code is written |
 
-Four documents, four gates. "Agreed with the user" is not a signature — it is the grilling run to
+Five documents, five gates. "Agreed with the user" is not a signature — it is the grilling run to
 the point where every open question has an answer and the write-up is the user's to approve. Each
 document is its own pull request, so each gate is a merge and each layer has a reviewable diff
 attached to the discussion that produced it.
@@ -62,6 +63,16 @@ accessibility and internationalization baseline. And it is where the work is dec
 that names the **epics**, and under each epic the **stories** it breaks into. The SRS is the source
 of truth for that decomposition — `docs/PLANNING/` mirrors it, and when the tree and the SRS
 disagree the SRS is right and the tree is stale.
+
+### Conventions
+
+How this project's code is written, from [the conventions template](CONVENTIONS-TEMPLATE.md):
+one entry per convention, each with its rule, its reason, a real file that follows it, and what
+holds it — a command, or review only. Unlike the links before it, it is not grilled from nothing:
+once the SRS is agreed the agent proposes it from the stack the SRS chose and the code there
+already is, and the developer agrees it at its own gate before any epic is written. It is changed
+afterwards at the refinement, like a story, and never by the agent alone. How it is proposed is in
+[Initialization](INITIALIZATION.md).
 
 ### Epic
 
