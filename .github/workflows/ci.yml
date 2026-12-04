@@ -115,6 +115,8 @@ jobs:
         run: bash scripts/manifest-name-is-defined-once.test.sh
       - name: every job respects the change's scope
         run: bash scripts/every-job-respects-the-scope.test.sh
+      - name: the npm audit gate fails on high and critical only, and says when the audit did not run
+        run: bash scripts/npm-audit.test.sh
       - name: nothing optional runs before the commands are registered
         run: bash scripts/commands-register-first.test.sh
       - name: no call to docker runs without a time limit
@@ -616,6 +618,23 @@ jobs:
       - name: check-conventions runs what each convention names, and fails naming the convention
         run: bash core/bin/check-conventions.test.sh
 
+  npm-audit:
+    # Task 5sd.3. A high or critical npm advisory, development dependencies
+    # included, fails the run. It runs whatever the change's scope, Markdown
+    # only included: an advisory is published regardless of the diff, so a
+    # pull request can turn red with nothing in it to blame, and the failure
+    # says so (scripts/npm-audit.sh).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: no high or critical advisory in package-lock.json
+        run: bash scripts/npm-audit.sh
+
   core-build:
     needs: changes
     if: needs.changes.outputs.scope != 'docs-only' && needs.changes.outputs.image == 'yes'
@@ -1038,7 +1057,7 @@ jobs:
   # The one check branch protection requires. Named so it never changes.
   ci-green:
     if: always()
-    needs: [changes, ci-scripts, agent-rules, agent-docs, bash-syntax, git-credential-helper, state-ownership, editor-leftovers, editor-extensions, editor-settings, ai-memory, measures, reaper, nested-docker, beads, gradle-defaults, jail-wrappers, agent-state-dirs, agent-skills, compose-versions, image-fields, php-keyring, devcontainer-metadata, md-size, check-conventions, core-build, core-booted, discover-stacks, stack-build, declared-extensions, lint, typecheck, unit, package, integration, the-move, guard-is-sound, nothing-was-dropped]
+    needs: [changes, ci-scripts, agent-rules, agent-docs, bash-syntax, git-credential-helper, state-ownership, editor-leftovers, editor-extensions, editor-settings, ai-memory, measures, reaper, nested-docker, beads, gradle-defaults, jail-wrappers, agent-state-dirs, agent-skills, compose-versions, image-fields, php-keyring, devcontainer-metadata, md-size, check-conventions, npm-audit, core-build, core-booted, discover-stacks, stack-build, declared-extensions, lint, typecheck, unit, package, integration, the-move, guard-is-sound, nothing-was-dropped]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
