@@ -149,6 +149,8 @@ jobs:
         run: bash scripts/ci-image-pulls-are-authenticated.test.sh
       - name: the image is built on every way to master, and skipped only into a story or an epic
         run: bash scripts/image-half.test.sh
+      - name: five master PRs queue image jobs without delaying other checks or cancelling work
+        run: bash scripts/ci-image-build-concurrency.test.sh
 
   agent-docs:
     # The two language folders are checked against each other because a rule
@@ -656,6 +658,13 @@ jobs:
   core-build:
     needs: changes
     if: needs.changes.outputs.scope != 'docs-only' && needs.changes.outputs.image == 'yes'
+    # Shared by every image job, including each stack matrix entry, across runs.
+    # queue:max keeps the burst queued (the default replaces pending jobs), and
+    # job-level scope leaves the non-image checks free to run.
+    concurrency:
+      group: image-builds
+      queue: max
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -719,6 +728,10 @@ jobs:
     # cheaper and is certainly less legible.
     needs: changes
     if: needs.changes.outputs.scope != 'docs-only' && needs.changes.outputs.image == 'yes'
+    concurrency:
+      group: image-builds
+      queue: max
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -809,6 +822,10 @@ jobs:
     # wrong about it.
     needs: [changes, discover-stacks]
     if: needs.changes.outputs.scope != 'docs-only' && needs.changes.outputs.image == 'yes'
+    concurrency:
+      group: image-builds
+      queue: max
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: read
