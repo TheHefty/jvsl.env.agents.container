@@ -25,11 +25,12 @@ WORKFLOW="${SCOPE_GUARD_WORKFLOW:-.github/workflows/ci.yml}"
 #
 #   changes     computes the scope, so it cannot depend on it
 #   md-size     the 50 KiB rule is about Markdown files
+#   npm-audit   an advisory is published regardless of the diff (task 5sd.3)
 #   agent-docs  the two language folders are checked against each other
 #   ci-scripts  carries agent-docs-cite-real-files.test.sh, which fails when a
 #               normative document cites a path that does not exist
 #   ci-green    the gate, which must report on whatever ran
-ALWAYS=(changes md-size agent-docs ci-scripts ci-green)
+ALWAYS=(changes md-size npm-audit agent-docs ci-scripts ci-green)
 
 [ -f "$WORKFLOW" ] || {
     echo "every-job-respects-the-scope: FAIL: no $WORKFLOW to read." >&2
