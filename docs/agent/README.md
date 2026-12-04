@@ -20,7 +20,7 @@ initialization is removing that one line.
 
 **An import is resident and a link is not.** Everything reached by `@path` is loaded into every
 session. `WORKFLOW.md`, `TASKS.md`, `TASK-TEMPLATE.md`, the `CHARTER-TEMPLATE.md`,
-`SRS-TEMPLATE.md`, `STORY-TEMPLATE.md` and `DEBT-TEMPLATE.md` templates, `SCENARIOS.md` and
+`SRS-TEMPLATE.md`, `STORY-TEMPLATE.md`, `DEBT-TEMPLATE.md` and `CONVENTIONS-TEMPLATE.md` templates, `SCENARIOS.md` and
 `ARCHITECTURE.md` are read when they are relevant and are therefore linked, never imported.
 
 **`IDEATION.md` is not a project's at all.** It is the rule set of the ideation container the

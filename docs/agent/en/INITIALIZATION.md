@@ -193,7 +193,7 @@ like an oversight forever.
 
 Once the eight questions are settled, proceed under the chosen mode into the chain in
 [Workflow](WORKFLOW.md): the charter grilling first — full for a new project, the engagement's
-terms for a sustaining one — then the SRS, then the stories.
+terms for a sustaining one — then the SRS, then the conventions, then the stories.
 
 **The SRS grilling includes its Security section**, laid out in the
 [SRS template](SRS-TEMPLATE.md), and it is grilled like the rest rather than filled in. Ask the
@@ -205,6 +205,27 @@ to be the right one — and the user chooses. Last, ask what is accepted: what t
 leave open, on purpose, and why. The SRS does not pass its gate while any of the three parts is
 missing; the agent names the part that is missing and does not ask for agreement until it is
 written, or until the user says in a sentence that it has nothing in it.
+
+**`docs/CONVENTIONS.md` is proposed once the SRS is agreed**, from [the conventions
+template](CONVENTIONS-TEMPLATE.md), and the developer agrees it at its own gate, as with
+`docs/RULES.md`. It holds how this project's code is written — naming, errors and messages,
+comments and tests, logs and dependencies — each convention with its reason, a real file that
+follows it, and what holds it. The agent writes the proposal from the stack the SRS chose and from
+the code there already is, never from taste: a convention the code does not follow yet is
+proposed as one, and said to be. No epic is written before the developer agrees it. An epic
+planned first is built to whatever the agent happened to choose, and every story after it is
+fitted to that rather than to what was agreed. A project initialized before this gate existed is
+not given the document by assumption; how it gets one is a later step of its own.
+
+Once the conventions are agreed, the project's `.githooks/pre-commit` calls `check-conventions` from `PATH`,
+as it calls `check-md-size`. If `check-conventions` is missing, explain that the agent container provides it
+and fail the hook. Pass a failing check's exit status back to Git.
+
+**Once the conventions are agreed, the project's `CLAUDE.md` imports `@docs/CONVENTIONS.md`**, as it
+imports `docs/RULES.md`, so they are read in every session. It is an import and not a link because
+the conventions apply to every change the agent writes, not to the occasional one: a link is read
+when someone remembers to, and a convention the agent did not read is one it does not follow. Not
+before they are agreed: an import of a draft makes it govern before the developer has said yes.
 
 **`docs/ARCHITECTURE.md` is written once the charter and the SRS are agreed**, before the first
 epic, from [the architecture instruction](ARCHITECTURE.md). **It is not a gate**: nothing waits for

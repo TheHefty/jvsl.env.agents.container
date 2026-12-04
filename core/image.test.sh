@@ -353,12 +353,12 @@ agent_skills="$(docker run --rm --network none --entrypoint /bin/bash "$IMAGE" -
     cd /tmp
     codex="$(s6-setuidgid abc env HOME=/config /usr/bin/codex debug prompt-input 2>/dev/null)"
     opencode="$(s6-setuidgid abc env HOME=/config XDG_CACHE_HOME=/tmp/opencode-cache /usr/bin/opencode debug skill 2>/dev/null)"
-    for skill in planning review retro refine project-report study split-markdown verify; do
+    for skill in planning review retro refine project-report study split-markdown conventions verify; do
         printf "codex_%s=%s\n" "$skill" "$(printf "%s" "$codex" | grep -Ec "r[0-9]+/$skill/SKILL.md" || true)"
         printf "opencode_%s=%s\n" "$skill" "$(printf "%s" "$opencode" | grep -Fc "\"location\": \"/config/.agents/skills/$skill/SKILL.md\"" || true)"
     done
 ' 2>/dev/null || true)"
-for skill in planning review retro refine project-report study split-markdown verify; do
+for skill in planning review retro refine project-report study split-markdown conventions verify; do
     [ "$(printf '%s' "$agent_skills" | sed -n "s/^codex_$skill=//p")" -ge 1 ] 2>/dev/null \
         || fail "Codex does not list $skill from the image's ~/.agents/skills root; output: $agent_skills"
     [ "$(printf '%s' "$agent_skills" | sed -n "s/^opencode_$skill=//p")" = "1" ] \
@@ -453,6 +453,19 @@ case "$md_check" in
     *"all under 50 KiB"*) ;;
     *) fail "check-md-size does not run in $IMAGE: '$md_check'. A migrated project's pre-commit calls it \
 from PATH (FR-127); core/Dockerfile.frag must install core/bin/check-md-size.sh at /usr/local/bin/check-md-size" ;;
+esac
+
+# **check-conventions is on PATH and reads the repository it is run from** (task
+# sap.3.1). The review and a project's pre-commit call it from PATH; a
+# repository with no docs/CONVENTIONS.md is the one case it passes without
+# running anything, and saying so is how it shows it looked in the right place.
+conv_check="$(docker run --rm --network none --entrypoint /bin/bash "$IMAGE" -c \
+    'd="$(mktemp -d)" && cd "$d" && git init -q && check-conventions 2>&1' || true)"
+case "$conv_check" in
+    *"no docs/CONVENTIONS.md in "*) ;;
+    *) fail "check-conventions does not run in $IMAGE: '$conv_check'. The review and a project's pre-commit \
+call it from PATH (task sap.3.1); core/Dockerfile.frag must install core/bin/check-conventions.sh at \
+/usr/local/bin/check-conventions" ;;
 esac
 
 # **jvsl-decisions is on PATH** (task djy.2.1): the developer reads what the

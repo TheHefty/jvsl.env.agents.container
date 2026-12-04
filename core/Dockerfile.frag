@@ -609,6 +609,13 @@ COPY core/bin/jail-common.sh /usr/local/lib/jail-common.sh
 COPY core/bin/check-md-size.sh /usr/local/bin/check-md-size
 RUN chmod +x /usr/local/bin/check-md-size
 
+# The conventions guard, beside it (task sap.3.1): runs what each convention in
+# a project's docs/CONVENTIONS.md names as holding it, from the repository it
+# is run in. The review and a project's pre-commit call it from PATH.
+# core/image.test.sh asserts it runs.
+COPY core/bin/check-conventions.sh /usr/local/bin/check-conventions
+RUN chmod +x /usr/local/bin/check-conventions
+
 COPY core/bin/claude.sh /usr/local/bin/claude
 COPY core/bin/codex.sh /usr/local/bin/codex
 COPY core/bin/opencode.sh /usr/local/bin/opencode
