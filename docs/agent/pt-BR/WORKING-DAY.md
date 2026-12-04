@@ -80,6 +80,11 @@ Quando todas as tasks de uma story estão aceitas e a branch dela existe, aqui o
 aberto com a palavra do desenvolvedor. Uma story com todas as tasks aceitas mas sem branch — o
 trabalho dela foi para a branch padrão — é nomeada numa linha própria, como aguardando verificação,
 e não é oferecida ao seu epic. O
+Quando o projeto tem `docs/CONVENTIONS.md`, a review roda `check-conventions` uma vez a partir
+da raiz do projeto e mostra o resultado junto das tasks. Se o comando estiver ausente ou a
+verificação falhar, a review informa o resultado e continua. O desenvolvedor decide se reabre
+uma task.
+
 **A review mostra cada task contra as convenções do projeto** além do critério dela, quando o
 projeto tem `docs/CONVENTIONS.md`. Ela nomeia cada convenção da qual a mudança se afasta, e onde. O
 desenvolvedor decide: aceita mesmo assim, com a exceção nas palavras dele na nota de aceite, ou

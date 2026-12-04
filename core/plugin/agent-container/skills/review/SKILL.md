@@ -45,6 +45,11 @@ Under **Stories ready for their epic** it names each story whose tasks are all a
 
 Under **Stories with no branch, waiting for verification** it names each story whose tasks are all accepted but which has no `story/<epic>/<story>` branch: its work went to the default branch, so there is nothing to merge into the epic, and it waits to be verified at refinement. Tell the developer; do not offer it to its epic. If it lists **Stories whose branch was not checked**, say why, in its words.
 
+If the project has `docs/CONVENTIONS.md`, run `check-conventions` once from the project root.
+Show the result beside the tasks. If the command is missing, say that the agent container
+provides it. If the check fails, show its output and continue the review. Reopening a task
+remains the developer's decision.
+
 ## 4. For each task
 
 1. **Show what changed against its done criterion.** Show the files, the tests, and the behaviour.
