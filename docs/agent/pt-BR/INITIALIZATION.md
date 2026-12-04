@@ -224,6 +224,12 @@ planejado antes é construído segundo o que o agente calhou de escolher, e toda
 é ajustada a isso e não ao que foi acordado. Um projeto inicializado antes de este gate existir não
 recebe o documento por suposição; como ele recebe um é um passo posterior, próprio.
 
+**Quando as convenções estão acordadas, o `CLAUDE.md` do projeto importa `@docs/CONVENTIONS.md`**,
+como importa o `docs/RULES.md`, então elas são lidas em toda sessão. É um import e não um link porque
+as convenções valem para toda mudança que o agente escreve, não para a ocasional: um link é lido
+quando alguém lembra, e uma convenção que o agente não leu é uma que ele não segue. Não antes de
+acordadas: importar um rascunho faz ele valer antes de o desenvolvedor dizer sim.
+
 **O `docs/ARCHITECTURE.md` é escrito quando o termo de abertura e a SRS estão acordados**, antes do
 primeiro épico, a partir da [instrução de arquitetura](ARCHITECTURE.md). **Ele não é um gate**:
 nada espera que ele seja acordado. Começa quase vazio — o que o termo de abertura e a SRS já dizem

@@ -217,6 +217,12 @@ planned first is built to whatever the agent happened to choose, and every story
 fitted to that rather than to what was agreed. A project initialized before this gate existed is
 not given the document by assumption; how it gets one is a later step of its own.
 
+**Once the conventions are agreed, the project's `CLAUDE.md` imports `@docs/CONVENTIONS.md`**, as it
+imports `docs/RULES.md`, so they are read in every session. It is an import and not a link because
+the conventions apply to every change the agent writes, not to the occasional one: a link is read
+when someone remembers to, and a convention the agent did not read is one it does not follow. Not
+before they are agreed: an import of a draft makes it govern before the developer has said yes.
+
 **`docs/ARCHITECTURE.md` is written once the charter and the SRS are agreed**, before the first
 epic, from [the architecture instruction](ARCHITECTURE.md). **It is not a gate**: nothing waits for
 it to be agreed. It starts nearly empty — what the charter and the SRS already say about the
