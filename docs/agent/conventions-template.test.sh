@@ -114,8 +114,36 @@ en;**The SRS grilling includes its Security section**;## Ending initialization;*
 pt-BR;**O grilling da SRS inclui a sua seção Segurança**;## Encerrando a inicialização;**O `docs/CONVENTIONS.md` é proposto quando a SRS está acordada**;Nenhum épico é escrito antes;| **Convenções** |;termo de abertura, SRS, convenções, épico, estória, task, código;Cinco documentos, cinco gates.
 TABLE
 
+# The import (task sap.2.1). Once agreed, the conventions govern every change
+# the agent writes, so the project's CLAUDE.md imports them, as it imports
+# docs/RULES.md. The ways that fails, in each language:
+#
+#   - **INITIALIZATION.md loses the import**, so the agreed document is one
+#     the agent reads only when it remembers to.
+#   - **it comes before the gate**, telling the agent to import a file that
+#     has not been agreed, or does not exist yet.
+#   - **it is softened into a link**, which is read on demand: the reason it is
+#     an import has to be said, or the next edit makes it a link to save space.
+#
+# lang ; the import's own words ; the gate's own words ; why it is an import
+while IFS=';' read -r lang import_mark gate_mark why; do
+    init="$ROOT/$lang/INITIALIZATION.md"
+    import_at="$( { grep -nF -m1 -- "$import_mark" "$init" || true; } | cut -d: -f1)"
+    gate_at="$( { grep -nF -m1 -- "$gate_mark" "$init" || true; } | cut -d: -f1)"
+    check "$lang: INITIALIZATION.md has the project's CLAUDE.md import @docs/CONVENTIONS.md" \
+        "$([ -n "$import_at" ] && echo yes || echo no)" "yes"
+    check "$lang: the import comes after the conventions gate" \
+        "$([ -n "$import_at" ] && [ -n "$gate_at" ] && [ "$gate_at" -lt "$import_at" ] && echo yes || echo no)" "yes"
+    import_para="$(awk -v s="${import_at:-0}" 'NR >= s && s > 0 { if ($0 == "") exit; print }' "$init")"
+    check "$lang: it says why it is an import and not a link" \
+        "$(tr '\n' ' ' <<<"$import_para" | grep -qF -- "$why" && echo yes || echo no)" "yes"
+done <<'TABLE'
+en;**Once the conventions are agreed, the project's `CLAUDE.md` imports `@docs/CONVENTIONS.md`**;**`docs/CONVENTIONS.md` is proposed once the SRS is agreed**;an import and not a link
+pt-BR;**Quando as convenções estão acordadas, o `CLAUDE.md` do projeto importa `@docs/CONVENTIONS.md`**;**O `docs/CONVENTIONS.md` é proposto quando a SRS está acordada**;um import e não um link
+TABLE
+
 if [ "$failures" -gt 0 ]; then
     echo "conventions-template.test: $failures failure(s)"
     exit 1
 fi
-echo "conventions-template.test: the conventions template exists in both languages, with its four sections, and every convention carries Rule:, Why:, Example: and Held by: in English, held by a command or review only, and marked as an example to replace; INITIALIZATION.md and WORKFLOW.md, in both languages, place its gate after the SRS and before the first epic."
+echo "conventions-template.test: the conventions template exists in both languages, with its four sections, and every convention carries Rule:, Why:, Example: and Held by: in English, held by a command or review only, and marked as an example to replace; INITIALIZATION.md and WORKFLOW.md, in both languages, place its gate after the SRS and before the first epic, and the project's CLAUDE.md imports the agreed document."
