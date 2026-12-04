@@ -61,3 +61,12 @@ developer's bet before the list was that what already exists is enough; every ch
 - **The jail is trusted without a test.** That the jail holds the agent is trusted to `ai-jail`
   pinned by digest, with no escape test in CI. Accepted because bumping `ai-jail` is deliberate and
   reads its release notes.
+- **minimatch under vsce carries two advisories.** Accepted on 2026-12-04 (debt
+  `dev-dependencies-carry-five-dependabot-advisories`, task 5sd.2). `@vscode/vsce` 4.x requires
+  `minimatch ^10.2.6`, and the 10.x it resolves to is inside GHSA-g3hv-75wg-m249 (ReDoS through
+  glob parts, fixed in 11.0.1) and GHSA-c859-jr93-m5j4 (`escape()` matching more or less than the
+  literal input, fixed in 11.0.8). Both are moderate. Accepted because vsce is a development
+  dependency that never ships in the `.vsix`, and the only patterns it globs are this repository's
+  own `.vscodeignore` and file list, so no hostile pattern reaches it. Revisit when vsce requires
+  `minimatch` ≥ 11.0.8: then `npm audit fix` resolves it and this item goes. Dependabot alerts #3
+  and #5 are dismissed as tolerable risk, pointing here.
