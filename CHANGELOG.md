@@ -1,5 +1,34 @@
 # Changelog
 
+## [2.5.0](https://github.com/TheHefty/jvsl.env.agents.container/compare/v2.4.0...v2.5.0) (2026-12-04)
+
+
+### Features
+
+* check-gherkin-steps finds a step text used in more than one role ([#443](https://github.com/TheHefty/jvsl.env.agents.container/issues/443)) ([#446](https://github.com/TheHefty/jvsl.env.agents.container/issues/446)) ([1e7399b](https://github.com/TheHefty/jvsl.env.agents.container/commit/1e7399bb3f1886ddcc28b34742ba567b165c1607))
+* check-gherkin-steps groups steps by the definition the project's runner binds them to ([#453](https://github.com/TheHefty/jvsl.env.agents.container/issues/453)) ([#457](https://github.com/TheHefty/jvsl.env.agents.container/issues/457)) ([c9d759b](https://github.com/TheHefty/jvsl.env.agents.container/commit/c9d759b464534239d169a880e67a532764f449a1))
+* offer conventions to existing projects ([#462](https://github.com/TheHefty/jvsl.env.agents.container/issues/462)) ([955bd2d](https://github.com/TheHefty/jvsl.env.agents.container/commit/955bd2d61a46dff48fee393d38ec5149b898cd48))
+* refinement closes what passed in every project it was requested for ([#427](https://github.com/TheHefty/jvsl.env.agents.container/issues/427)) ([#430](https://github.com/TheHefty/jvsl.env.agents.container/issues/430)) ([d46b5f2](https://github.com/TheHefty/jvsl.env.agents.container/commit/d46b5f2c11bc29ab01c10b42cc943125382da4b2))
+* refinement refuses a story whose steps conflict with the project's ([#452](https://github.com/TheHefty/jvsl.env.agents.container/issues/452)) ([#456](https://github.com/TheHefty/jvsl.env.agents.container/issues/456)) ([2161c17](https://github.com/TheHefty/jvsl.env.agents.container/commit/2161c17035e4407fed611682519f88a75a3b2eef))
+* run the guard named by each project convention ([#463](https://github.com/TheHefty/jvsl.env.agents.container/issues/463)) ([4723f9e](https://github.com/TheHefty/jvsl.env.agents.container/commit/4723f9e8e4480f648442022b6ae00600605eff76))
+* the agent works by the projects conventions ([#458](https://github.com/TheHefty/jvsl.env.agents.container/issues/458)) ([ff8185e](https://github.com/TheHefty/jvsl.env.agents.container/commit/ff8185ea3d0e70dea9244b1fc9bfed521d2fd80c))
+* the conventions template and its gate at initialization ([#445](https://github.com/TheHefty/jvsl.env.agents.container/issues/445)) ([ca8117e](https://github.com/TheHefty/jvsl.env.agents.container/commit/ca8117e31e378baef515f9e979d3dd39d54a4eea))
+
+
+### Bug Fixes
+
+* a task accepted with no pull request closes at the review ([#431](https://github.com/TheHefty/jvsl.env.agents.container/issues/431)) ([054aa0a](https://github.com/TheHefty/jvsl.env.agents.container/commit/054aa0aa488f495d43c33262a3edcb8b2220234b))
+* CI fails a run on a high or critical npm advisory ([#448](https://github.com/TheHefty/jvsl.env.agents.container/issues/448)) ([d32f67b](https://github.com/TheHefty/jvsl.env.agents.container/commit/d32f67bf73530becc1d1340ac2b6bfcf0c517e6c))
+* minimatch under vsce is an accepted risk, in the SRS ([#449](https://github.com/TheHefty/jvsl.env.agents.container/issues/449)) ([7080ce5](https://github.com/TheHefty/jvsl.env.agents.container/commit/7080ce598ada5ac2eeffc959c8207ba585960195))
+* npm audit fix resolves cross-spawn, qs, msal-node and typescript-estree's minimatch ([#442](https://github.com/TheHefty/jvsl.env.agents.container/issues/442)) ([49fc786](https://github.com/TheHefty/jvsl.env.agents.container/commit/49fc786e81dcd487a914ffebb3519fe6d118adcf))
+* planning-branches cuts a story from origin's epic when the local one is behind ([#433](https://github.com/TheHefty/jvsl.env.agents.container/issues/433)) ([8b3ad3e](https://github.com/TheHefty/jvsl.env.agents.container/commit/8b3ad3ecd8728f99f44ab9e2960b6737908b78c1))
+* the bd wrapper covers every other verb that closes an item ([#444](https://github.com/TheHefty/jvsl.env.agents.container/issues/444)) ([23d2021](https://github.com/TheHefty/jvsl.env.agents.container/commit/23d2021a161eba6dac213fe2fc461998cacf1eff))
+* the bd wrapper refuses duplicate and supersede on close's terms ([#436](https://github.com/TheHefty/jvsl.env.agents.container/issues/436)) ([e210316](https://github.com/TheHefty/jvsl.env.agents.container/commit/e210316d3483f637a220d6e027758f820bde121e))
+* the image half of CI runs only on the way into master ([#428](https://github.com/TheHefty/jvsl.env.agents.container/issues/428)) ([c1ab239](https://github.com/TheHefty/jvsl.env.agents.container/commit/c1ab239c91a365e5aaabfc30fd07c08229226e07))
+* the jail checks that run no Bun run in CI ([#432](https://github.com/TheHefty/jvsl.env.agents.container/issues/432)) ([168bc61](https://github.com/TheHefty/jvsl.env.agents.container/commit/168bc61f450bde7c7cb6360c8938a337ea7a84d0))
+* the jail refuses to start from / or from an ancestor of HOME ([#435](https://github.com/TheHefty/jvsl.env.agents.container/issues/435)) ([a257b01](https://github.com/TheHefty/jvsl.env.agents.container/commit/a257b015bcd423f0d6b99b4939541df9d92d7f7b))
+* the review offers a story to its epic only when its branch exists ([#429](https://github.com/TheHefty/jvsl.env.agents.container/issues/429)) ([e7ec6a3](https://github.com/TheHefty/jvsl.env.agents.container/commit/e7ec6a308119a43ddba71dea8223f2199bac460e))
+
 ## [2.4.0](https://github.com/TheHefty/jvsl.env.agents.container/compare/v2.3.0...v2.4.0) (2026-12-02)
 
 
