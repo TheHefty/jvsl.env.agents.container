@@ -117,16 +117,23 @@ Scenario: half an epic is refused
 
 ## Story 4: this repository's CI runs on epic and story branches
 
-`.github/workflows/ci.yml` runs on pull requests into `epic/**` and `story/**` as into `master`, and
-the scope that lets a Markdown-only change skip the image half compares against the pull request's
-own base. The protection on `epic/*` and `story/*` is configured by the developer, as the rule says.
+`.github/workflows/ci.yml` reports `ci-green` for pull requests into `epic/**`, `story/**` and
+`master`. Image jobs run for image changes targeting `master`. CI determines the scope of a
+change against the pull request's own base. The developer configures branch protection as
+described in the rules.
 Threat model: amended in docs/SRS/security.md (T4), in the same pull request as this epic.
 
 ```gherkin
-Scenario: a pull request into an epic branch is checked as one into master
-  Given a pull request into epic/<slug>
-  When it is opened
-  Then the same jobs run as for a pull request into master
+Scenario: a story or epic pull request is gated without building the image
+  Given an image-changing pull request targeting a story or epic branch
+  When CI checks that pull request
+  Then ci-green reports the result of the applicable checks
+  And CI skips the image jobs
+
+Scenario: a pull request into master builds the changed image
+  Given a pull request into master that changes the image
+  When CI evaluates the master pull request
+  Then ci-green includes the result of the image jobs
 
 Scenario: the scope is read against the pull request's base
   Given a Markdown-only pull request into a story branch
@@ -165,8 +172,8 @@ story is the normal case, not the exception.
   - retrying on 429 (slower when it happens, and no help if the limit lasts longer than the wait).
 
 **Story 4 is amended by this.** "This repository's CI runs on epic and story branches" stays true
-for every job but the image half. Its scenario that a pull request into an epic branch shows the
-same jobs as one into `master` no longer holds as written: the image jobs show there as skipped.
+for the applicable jobs outside the image half. The scenarios above record the required
+`ci-green` result and where the image jobs run.
 The rules' line "`epic/*` and `story/*` need what `master` has … CI required" becomes "CI required,
 as `ci-green` reports it" in `RULES.md` and `WORKFLOW.md`, in both languages, in the task that makes
 the change.
