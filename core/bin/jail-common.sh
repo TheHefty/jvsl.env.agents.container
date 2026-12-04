@@ -61,6 +61,24 @@
 #                  If a future ai-jail renames either flag, it fails loudly on
 #                  an unknown argument rather than quietly granting what the flag
 #                  used to deny.
+# **The jail starts from a project directory, never from / or above HOME**
+# (debt 7j3). ai-jail binds the directory it starts in, recursively, after its
+# fresh /proc, /dev and /tmp: started from /, the bind brings the container's
+# own back over them, so the jail lists every process of the container and has
+# its whole filesystem read-write; started from HOME or above, it brings HOME
+# whole over what the jail hides there. Diagnosis 7j3.1 saw it on the host and
+# on a runner (pid1=s6-svscan from /, pid1=bwrap from a project). Checked first,
+# before this file makes or maps anything, and resolved through symlinks, so a
+# link to / is /. A refusal returns 1, which the wrappers' `set -e` turns into
+# the agent not starting.
+jail_here="$(pwd -P)"
+jail_home="$(cd "${HOME:-/config}" 2>/dev/null && pwd -P || printf '%s' "${HOME:-/config}")"
+if [ "$jail_here" = / ] || [ "$jail_here" = "$jail_home" ] || [[ "$jail_home" == "$jail_here"/* ]]; then
+  echo "jail-common: refused: the agent was started from $jail_here, which is / or holds HOME ($jail_home). ai-jail binds the directory it starts in over the jail's own /proc, /dev and /tmp, so from here the jail would isolate nothing. Start it from a project directory, such as: cd $jail_home/workspace" >&2
+  return 1
+fi
+unset jail_here jail_home
+
 JAIL_COMMON_ARGS=(
   --network
   --agent-state

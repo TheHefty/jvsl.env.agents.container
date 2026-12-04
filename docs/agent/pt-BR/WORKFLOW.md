@@ -1,7 +1,7 @@
 # Fluxo de trabalho
 
 Como um projeto construído sobre este template vai de "a gente devia construir X" até código
-mergeado. É uma cadeia — termo de abertura, SRS, épico, estória, task, código — e cada elo é um
+mergeado. É uma cadeia — termo de abertura, SRS, convenções, épico, estória, task, código — e cada elo é um
 documento acordado com o usuário antes de o próximo ser escrito. A cadeia é o ponto: cada elo é
 barato de mudar e caro de pular, e uma decisão tomada no elo errado é uma decisão que ninguém
 acha depois.
@@ -19,11 +19,12 @@ Caminhos fora desta pasta são escritos como código e não como link, pelo moti
 | Elo | Produzido por | Mora em | Acordado antes de |
 |---|---|---|---|
 | **Termo de abertura** | um grilling na inicialização | `docs/CHARTER.md` | a SRS ser escrita |
-| **SRS** | um grilling na inicialização | `docs/SRS.md` | qualquer estória ser escrita |
+| **SRS** | um grilling na inicialização | `docs/SRS.md` | as convenções serem propostas |
+| **Convenções** | uma proposta a partir da stack da SRS e do código, na inicialização | `docs/CONVENTIONS.md` | qualquer épico ser escrito |
 | **Estória** | um grilling, um por estória | `docs/PLANNING/<epico>/<estoria>/OVERVIEW.md` e `<estoria>.feature` | as tasks dela serem escritas |
 | **Task** | um grilling, um por task | `docs/PLANNING/<epico>/<estoria>/tasks/<slug>.md` | o código dela ser escrito |
 
-Quatro documentos, quatro gates. "Acordado com o usuário" não é uma assinatura — é o grilling
+Cinco documentos, cinco gates. "Acordado com o usuário" não é uma assinatura — é o grilling
 conduzido até o ponto em que toda questão em aberto tem resposta e a redação é do usuário para
 aprovar. Cada documento é seu próprio pull request, então cada gate é um merge e cada camada tem um
 diff revisável grudado na discussão que o produziu.
@@ -65,6 +66,16 @@ dado pessoal, o piso de acessibilidade e internacionalização. E é onde o trab
 seção que nomeia os **épicos**, e sob cada épico as **estórias** em que ele se quebra. A SRS é a
 fonte da verdade dessa decomposição — `docs/PLANNING/` a espelha, e quando a árvore e a SRS
 discordam, a SRS está certa e a árvore está velha.
+
+### Convenções
+
+Como o código deste projeto é escrito, a partir do [modelo de convenções](CONVENTIONS-TEMPLATE.md):
+uma entrada por convenção, cada uma com a sua regra, o seu motivo, um arquivo real que a segue e o
+que a garante — um comando, ou só revisão. Diferente dos elos anteriores, ele não passa por um
+grilling a partir do nada: quando a SRS está acordada o agente o propõe a partir da stack que a SRS
+escolheu e do código que já existe, e o desenvolvedor o acorda no seu próprio gate antes de qualquer
+épico ser escrito. Depois ele é mudado no refinement, como uma estória, e nunca pelo agente sozinho.
+Como ele é proposto está em [Inicialização](INITIALIZATION.md).
 
 ### Épico
 

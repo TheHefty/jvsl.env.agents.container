@@ -188,6 +188,8 @@ jobs:
         run: bash docs/agent/srs-deadline-and-hours.test.sh
       - name: the charter records the deadline and the developer's hours, and the initialization asks for both
         run: bash docs/agent/charter-deadline-and-hours.test.sh
+      - name: the conventions template exists in both languages, in the shape check-conventions reads
+        run: bash docs/agent/conventions-template.test.sh
 
   bash-syntax:
     needs: changes

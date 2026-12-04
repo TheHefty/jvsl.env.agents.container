@@ -302,7 +302,7 @@ maioria não tem. Para esses, nada mais nestas regras muda.
   `bd close <id> --reason "…"`, dizendo o que o terminou e onde. O bd aceita fechar sem motivo e
   grava só "Closed", então exigir o motivo é desta regra, não da ferramenta.
 - **Uma task fecha pelo review, e o `bd` recusa o contrário.** O `bd` no PATH da imagem é um wrapper
-  que não fecha uma task — por `close`, `done` ou `update --status closed`, forçado ou não — a não
+  que não fecha uma task — por `close`, `done`, `update --status closed`, `duplicate` ou `supersede`, forçado ou não — a não
   ser que ela esteja `accepted` (o `review-settle` a fecha no merge), seja um rascunho `proposed`
   recusado, `dropped` ou um tópico `study`. Uma task que não vai ser feita é descartada com o sim do
   desenvolvedor, com `review-drop <id> "<por quê>"`. Uma recusa não é um obstáculo para contornar:
