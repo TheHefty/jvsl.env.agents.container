@@ -34,6 +34,20 @@ Input:
   check-gherkin-steps -         Gherkin on standard input, split into sources
                                 by "# source: <label>" lines
 
+Where the project runs Cucumber (story tqt.4, task tqt.4.1), its SRS names
+the runner in one line, "Cucumber messages command: <command>", in
+docs/SRS.md or any docs/SRS/**/*.md. Run with no argument in such a
+repository, it also runs that command from the repository's root, with a
+timeout (CHECK_GHERKIN_STEPS_TIMEOUT seconds, 300 by default), and reads the
+NDJSON messages it prints — cucumber-js --dry-run --format message prints
+them. Steps are then grouped by the definition they bind to, which the text
+cannot show: a regular expression or a {parameter} binds texts that differ.
+It fails on a definition bound in more than one role, one bound with an
+argument in one place and none or another kind in another, and a step bound
+to more than one definition. A runner that fails, times out or prints no
+messages, and an SRS with two such lines, are refused with exit 2. With no
+line, it says once that no runner was named and checks by text alone.
+
 Exit status: 0 no text has more than one role, 1 at least one does, 2 it could
 not read what it was given. It always says how much it read: a check that
 passes over nothing must not look like one that passed.
@@ -45,6 +59,9 @@ stack replaces /usr/bin/python3 with its own interpreter.
 
 from __future__ import annotations
 
+import glob
+import json
+import os
 import re
 import subprocess
 import sys
@@ -213,8 +230,151 @@ def read(path: str) -> list[str]:
         return f.read().splitlines()
 
 
+RUNNER_LINE = re.compile(r"^\s*(?:[-*]\s+)?Cucumber messages command:\s*(.*?)\s*$")
+PICKLE_ROLES = {"Context": GIVEN, "Action": WHEN, "Outcome": THEN}
+
+
+class Refused(Exception):
+    """The runner could not be read; the message says why."""
+
+
+def runner_command(root: str) -> str | None:
+    """The one "Cucumber messages command:" line in the project's SRS, if any."""
+    files = sorted(glob.glob(f"{root}/docs/SRS/**/*.md", recursive=True))
+    if os.path.isfile(f"{root}/docs/SRS.md"):
+        files.insert(0, f"{root}/docs/SRS.md")
+    found = []
+    for f in files:
+        for n, line in enumerate(read(f), 1):
+            m = RUNNER_LINE.match(line)
+            if m:
+                found.append((f"{os.path.relpath(f, root)}:{n}", m.group(1).strip("`").strip()))
+    if len(found) > 1:
+        raise Refused("the SRS names the Cucumber runner more than once, at "
+                      + ", ".join(where for where, _ in found)
+                      + ": keep one \"Cucumber messages command:\" line, so the check runs what the project runs.")
+    if found and not found[0][1]:
+        raise Refused(f"the \"Cucumber messages command:\" line at {found[0][0]} names no command.")
+    return found[0][1] if found else None
+
+
+def run_runner(root: str, command: str) -> list[dict]:
+    raw = os.environ.get("CHECK_GHERKIN_STEPS_TIMEOUT") or "300"
+    if not raw.isdigit() or int(raw) == 0:
+        raise Refused(f"CHECK_GHERKIN_STEPS_TIMEOUT is {raw!r}: give a whole number of seconds above 0.")
+    timeout = int(raw)
+    try:
+        done = subprocess.run(["bash", "-c", command], cwd=root, stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise Refused(f"the Cucumber runner ({command}) did not finish within {timeout} second(s), "
+                      "so its bindings were not read.") from None
+    err = done.stderr.strip()
+    if done.returncode != 0:
+        raise Refused(f"the Cucumber runner ({command}) exited {done.returncode}, so its bindings were not read. "
+                      f"It said:\n{err[-2000:]}")
+    messages = []
+    for line in done.stdout.splitlines():
+        if not line.strip():
+            continue
+        try:
+            m = json.loads(line)
+        except json.JSONDecodeError:
+            raise Refused(f"the Cucumber runner ({command}) printed a line that is not a Cucumber message: "
+                          f"{line[:200]}") from None
+        if isinstance(m, dict):
+            messages.append(m)
+    if not any("pickle" in m for m in messages) or not any("stepDefinition" in m for m in messages):
+        raise Refused(f"the Cucumber runner ({command}) printed no Cucumber messages with scenarios and step "
+                      "definitions in them: run it as cucumber-js --dry-run --format message does."
+                      + (f" It said:\n{err[-2000:]}" if err else ""))
+    return messages
+
+
+def step_lines(messages: list[dict]) -> dict[str, str]:
+    """Each Gherkin step's id to uri:line, read from the gherkinDocument messages."""
+    lines: dict[str, str] = {}
+
+    def walk(node, uri):
+        if isinstance(node, dict):
+            if "keywordType" in node and "id" in node and "location" in node:
+                lines[node["id"]] = f"{uri}:{node['location']['line']}"
+            for v in node.values():
+                walk(v, uri)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v, uri)
+
+    for m in messages:
+        doc = m.get("gherkinDocument")
+        if doc:
+            walk(doc, doc.get("uri", "?"))
+    return lines
+
+
+def bindings(messages: list[dict]) -> tuple[int, int, int]:
+    """Prints each binding conflict; returns (conflicts, steps bound, definitions)."""
+    where = step_lines(messages)
+    definitions = {}
+    for m in messages:
+        d = m.get("stepDefinition")
+        if d:
+            ref = d.get("sourceReference", {})
+            definitions[d["id"]] = (f"{d['pattern']['source']} at "
+                                    f"{ref.get('uri', '?')}:{ref.get('location', {}).get('line', '?')}")
+    steps = {}
+    for m in messages:
+        p = m.get("pickle")
+        for s in (p or {}).get("steps", []):
+            arg = s.get("argument") or {}
+            argument = DOC_STRING if "docString" in arg else TABLE if "dataTable" in arg else NO_ARGUMENT
+            role = PICKLE_ROLES.get(s.get("type", ""), "an unknown role")
+            at = where.get((s.get("astNodeIds") or ["?"])[0], p.get("uri", "?"))
+            steps[s["id"]] = (s["text"], role, argument, at)
+
+    conflicts = 0
+    by_definition: dict[str, list] = {}
+    bound = 0
+    for m in messages:
+        case = m.get("testCase")
+        for ts in (case or {}).get("testSteps", []):
+            step = steps.get(ts.get("pickleStepId", ""))
+            ids = ts.get("stepDefinitionIds") or []
+            if step is None or not ids:
+                continue
+            bound += 1
+            if len(ids) > 1:
+                conflicts += 1
+                print(f'FAIL "{step[0]}" at {step[3]} is bound to more than one definition:')
+                for i in ids:
+                    print(f"     {definitions.get(i, i)}")
+            for i in ids:
+                by_definition.setdefault(i, []).append(step)
+
+    for i, uses in by_definition.items():
+        roles = sorted({u[1] for u in uses})
+        arguments = sorted({u[2] for u in uses})
+        if len(roles) < 2 and len(arguments) < 2:
+            continue
+        conflicts += 1
+        print(f"FAIL the definition {definitions.get(i, i)} is bound in more than one way:")
+
+        def places(pick, value):
+            return ", ".join(dict.fromkeys(u[3] for u in uses if pick(u) == value))
+        if len(roles) > 1:
+            for role in roles:
+                print(f"     as {role} at " + places(lambda u: u[1], role))
+        if len(arguments) > 1:
+            for argument in arguments:
+                print(f"     with {argument} at " + places(lambda u: u[2], argument))
+    return conflicts, bound, len(definitions)
+
+
 def main(argv: list[str]) -> int:
+    # Line by line, so what it read is said before a refusal on stderr, piped or not.
+    sys.stdout.reconfigure(line_buffering=True)
     numbered = True
+    repo_root: str | None = None
     if argv == ["-"]:
         numbered = False
         sources = sources_from_stdin()
@@ -238,11 +398,20 @@ def main(argv: list[str]) -> int:
                   file=sys.stderr)
             return 2
         paths = [p for p in listed.split("\0") if p]
+        repo_root = root
         if not paths:
             print(f"{ME}: no .feature file tracked in {root}, so nothing to check.")
             return 0
         print(f"{ME}: read {len(paths)} .feature file(s) tracked in {root}")
         sources = [(p, read(f"{root}/{p}")) for p in paths]
+
+    command = None
+    if repo_root is not None:
+        try:
+            command = runner_command(repo_root)
+        except Refused as e:
+            print(f"{ME}: {e}", file=sys.stderr)
+            return 2
 
     steps = [s for label, lines in sources for s in parse(label, lines, numbered)]
 
@@ -266,8 +435,20 @@ def main(argv: list[str]) -> int:
                 print(f"     with {argument} at " + ", ".join(s.where for s in uses if s.argument == argument))
 
     summary = f"{len(steps)} step(s) in {len(sources)} source(s)"
+    if repo_root is not None and command is None:
+        print(f"{ME}: no Cucumber runner is named in the SRS (a \"Cucumber messages command: <command>\" line), "
+              "so steps are compared by their text alone.")
+    elif command is not None:
+        try:
+            messages = run_runner(repo_root, command)
+        except Refused as e:
+            print(f"{ME}: {e}", file=sys.stderr)
+            return 2
+        bound_conflicts, bound, definitions = bindings(messages)
+        summary += f"; {bound} step(s) bound to {definitions} definition(s) by {command}"
+        conflicts += bound_conflicts
     if conflicts:
-        print(f"{ME}: {conflicts} step text(s) used in more than one role, in {summary}. "
+        print(f"{ME}: {conflicts} step text(s) or definition(s) used in more than one way, in {summary}. "
               "Reword one side so each text means one thing.", file=sys.stderr)
         return 1
     print(f"{ME}: {summary}, no text used in more than one role.")
