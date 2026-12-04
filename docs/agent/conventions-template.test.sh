@@ -142,8 +142,39 @@ en;**Once the conventions are agreed, the project's `CLAUDE.md` imports `@docs/C
 pt-BR;**Quando as convenções estão acordadas, o `CLAUDE.md` do projeto importa `@docs/CONVENTIONS.md`**;**O `docs/CONVENTIONS.md` é proposto quando a SRS está acordada**;um import e não um link
 TABLE
 
+# The ceremonies (task sap.2.2). The review shows each task against the
+# project's conventions as well as its criterion, and the refinement is the
+# only way a convention changes. The ways that fails:
+#
+#   - **a rule is lost from one language, or from one skill**: WORKING-DAY.md
+#     says it and the skill the agent actually runs does not, or the reverse.
+#   - **the review blocks**: the developer decides, accepting anyway with the
+#     exception in their words or reopening; the agent names, and stops there.
+#   - **a project with no docs/CONVENTIONS.md is treated otherwise**: it
+#     reviews and refines as before, told once that there is nothing to check.
+#
+# file ; marker ; what it must also say (comma-separated) — read as one paragraph
+SKILLS="${CONVENTIONS_SKILLS_ROOT:-$HERE/../../core/plugin/agent-container/skills}"
+while IFS=';' read -r file marker musts; do
+    case "$file" in skills/*) f="$SKILLS/${file#skills/}" ;; *) f="$ROOT/$file" ;; esac
+    at="$( { grep -nF -m1 -- "$marker" "$f" 2>/dev/null || true; } | cut -d: -f1)"
+    check "$file: has $marker" "$([ -n "$at" ] && echo yes || echo no)" "yes"
+    para="$(awk -v s="${at:-0}" 'NR >= s && s > 0 { if ($0 == "") exit; print }' "$f" 2>/dev/null | tr '\n' ' ')"
+    IFS=, read -r -a want <<<"$musts"
+    for m in "${want[@]}"; do
+        check "$file: $marker says '$m'" "$(grep -qF -- "$m" <<<"$para" && echo yes || echo no)" "yes"
+    done
+done <<'TABLE'
+skills/review/SKILL.md;**Against the project's conventions.**;docs/CONVENTIONS.md,name each convention,accept anyway,the exception in their words,reopen,You block nothing,no conventions to check against
+skills/refine/SKILL.md;**A convention changes only through a task.**;under a story or a debt,names the convention,`docs/CONVENTIONS.md` changes in that task's pull request,after the developer agrees
+en/WORKING-DAY.md;**The review shows each task against the project's conventions**;names each convention,accepts it anyway,the exception in their words,reopens it,blocks nothing,no `docs/CONVENTIONS.md`
+en/WORKING-DAY.md;**A convention changes only through a task agreed at the refinement**;under a story or a debt,names the convention,in that task's pull request
+pt-BR/WORKING-DAY.md;**A review mostra cada task contra as convenções do projeto**;nomeia cada convenção,aceita mesmo assim,a exceção nas palavras dele,reabre,não bloqueia nada,sem `docs/CONVENTIONS.md`
+pt-BR/WORKING-DAY.md;**Uma convenção só muda por uma task acordada no refinement**;sob uma estória ou um débito,nomeia a convenção,no pull request dessa task
+TABLE
+
 if [ "$failures" -gt 0 ]; then
     echo "conventions-template.test: $failures failure(s)"
     exit 1
 fi
-echo "conventions-template.test: the conventions template exists in both languages, with its four sections, and every convention carries Rule:, Why:, Example: and Held by: in English, held by a command or review only, and marked as an example to replace; INITIALIZATION.md and WORKFLOW.md, in both languages, place its gate after the SRS and before the first epic, and the project's CLAUDE.md imports the agreed document."
+echo "conventions-template.test: the conventions template exists in both languages, with its four sections, and every convention carries Rule:, Why:, Example: and Held by: in English, held by a command or review only, and marked as an example to replace; INITIALIZATION.md and WORKFLOW.md, in both languages, place its gate after the SRS and before the first epic, and the project's CLAUDE.md imports the agreed document; the review names each convention a task departs from without blocking it, and a convention changes only through a task agreed at the refinement."
