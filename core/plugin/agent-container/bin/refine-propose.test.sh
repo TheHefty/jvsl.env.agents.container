@@ -29,6 +29,8 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 stubs "$work/bin"
 export BD_CALLS="$work/calls" BD_NEW_ID=n-1
+# The real check, as the image installs it on PATH.
+export CHECK_GHERKIN_STEPS="$HERE/../../../bin/check-gherkin-steps.py"
 EXPORT="$work/export.jsonl"
 
 item e1 epic open 2
@@ -166,6 +168,35 @@ check "2: the template's <why> is not an answer" "$(refused story e-why-placehol
 check "3: an epic created a second before the rule is not refused" "$(run story e-before 'a story' "$work/story" "$work/scen")" "0"
 check "3: nor one from long before, with no description at all" "$(run story e1 'a story' "$work/story" "$work/scen")" "0"
 check "a task is never refused for its epic's answer: stories carry it" "$(run task s1 't' "$work/body" "$work/crit")" "0"
+
+# --- a step's text means one thing across the project's scenarios (story tqt.2,
+# task tqt.2.1). The ways it fails:
+#   1. check-gherkin-steps is missing and the check is skipped, so a conflict
+#      reaches the tracker with nothing said;
+#   2. a conflict between two other stories — or a label that only contains this
+#      one's, s1 in s10 — refuses a proposal that has nothing to do with it;
+#   3. a closed story is not read, so the conflict with what was already built
+#      goes unseen.
+item s-built feature closed 2 null $'Feature: built\n  Scenario: it was built\n    Given the image is built\n    Then it starts'
+item x1 feature open 2 null $'Feature: x1\n  Scenario: warm\n    Given the cache is warm'
+item x2 feature open 2 null $'Feature: x2\n  Scenario: cold\n    When it runs\n    Then the cache is warm'
+item rejected feature closed 2 '["proposed"]' $'Feature: r\n  Scenario: r\n    When the log is read'
+printf 'Feature: f\n  Scenario: it builds\n    When the build runs\n    Then the image is built\n' > "$work/conflicting"
+printf 'Feature: f\n  Scenario: it reads\n    Given the log is read\n    Then it is so\n' > "$work/after-rejected"
+check "3: a story whose step conflicts with a closed story's is refused, writing nothing" \
+    "$(refused story e1 s "$work/story" "$work/conflicting")" "1 0"
+check "3:   naming the text" "$(grep -c '"the image is built"' "$work/out")" "1"
+check "3:   and the story it conflicts with" "$(grep -c 's-built' "$work/out")" "1"
+check "3:   saying the step is to be rewritten" "$(grep -c 'Reword' "$work/out")" "1"
+check "2: a conflict between two other stories lets an unrelated proposal through" \
+    "$(run story e1 'a story' "$work/story" "$work/scen")" "0"
+check "2: a rejected proposal is not one of the project's scenarios" \
+    "$(run story e1 'a story' "$work/story" "$work/after-rejected")" "0"
+check "1: with check-gherkin-steps missing, a story is refused, writing nothing" \
+    "$(CHECK_GHERKIN_STEPS=no-such-check-gherkin-steps refused story e1 s "$work/story" "$work/scen")" "1 0"
+check "1:   saying the command is missing, not skipping it" "$(grep -c 'check-gherkin-steps' "$work/out")" "1"
+check "a task is never checked for steps: it has no scenarios" \
+    "$(CHECK_GHERKIN_STEPS=no-such-check-gherkin-steps run task s1 't' "$work/body" "$work/crit")" "0"
 
 if [ "$failures" -gt 0 ]; then
     echo "refine-propose.test: $failures failure(s)"

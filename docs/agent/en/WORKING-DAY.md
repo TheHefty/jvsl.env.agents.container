@@ -26,6 +26,11 @@ are proposed and agreed, and the planning picks only what was agreed. An item th
 goes back to refinement rather than being built that day. A debt is planned the same way: its fix becomes tasks
 under it at refinement, and the planning offers those.
 
+**A story whose step text means something else elsewhere is not proposed or agreed.** Refinement
+checks each story's scenarios against every story's in the tracker, closed ones included, and a
+text used as a precondition in one and as an outcome in another is refused, naming both. It is
+resolved by rewriting the step; nothing lets it through.
+
 Each ceremony runs `needs-tracker` first and stops, in one line saying how to turn the tracker on,
 in a project whose manifest does not say `"beads": true`.
 
