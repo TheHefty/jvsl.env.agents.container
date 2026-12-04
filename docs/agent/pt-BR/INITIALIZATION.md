@@ -157,6 +157,10 @@ e registre a resposta na SRS como uma restrição da estratégia de testes:
   projeto. Isso registra apenas a estratégia; não instala nem configura um runner. Uma task
   posterior precisa nomear o runner, os bindings de linguagem, as dependências e o job de CI, e ver o
   `.feature` exato falhar pelo comportamento ausente antes de dizer que ele está coberto.
+  A task que configura o runner escreve `Cucumber messages command: <command>` na SRS, uma vez,
+  nomeando um comando que imprime as mensagens do Cucumber sem executar os passos — no cucumber-js,
+  `cucumber-js --dry-run --format message`. O `check-gherkin-steps` lê essa linha para agrupar os passos pela definição
+  a que se ligam, que uma expressão regular ou um parâmetro pode esconder do texto deles.
 - **Não** — registre na SRS que `.feature` continua documentação; os testes executáveis usam a suíte
   nativa do projeto.
 
