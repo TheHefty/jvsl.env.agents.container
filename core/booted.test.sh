@@ -535,6 +535,27 @@ elif [ -n "${REQUIRE_JAIL:-}" ]; then
 exercised at all"
 fi
 
+# --- check-gherkin-steps runs, on the image's own python3 ----------------------
+#
+# Task tqt.1.1. The command is a python3 script, and the core image declares
+# Debian's python3-minimal for it: the base carries no python3, and a project
+# with no python stack would otherwise have a command on PATH that cannot
+# start. Run once, as the person, over a step text used in two roles, it has to
+# fail naming it. The stand-in carries no core packages, so there it is
+# skipped, saying so.
+if docker exec "$NAME" test -f /custom-cont-init.d/35-editor-extensions.sh; then
+    gherkin="$(docker exec -u "$USER_NAME" -e HOME=/config "$NAME" sh -c 'd="$(mktemp -d)" && cd "$d" && git init -q \
+        && printf "Feature: A\n  Scenario: a\n    Given 3 items\n    Then 5 items\n" > a.feature \
+        && git add a.feature && check-gherkin-steps; echo "exit=$?"' 2>&1 || true)"
+    case "$gherkin" in
+        *'"{int} items"'*'exit=1') echo "booted.test: check-gherkin-steps ran as $USER_NAME and named a step text in two roles" ;;
+        *) fail "check-gherkin-steps did not run as $USER_NAME in $NAME: '$gherkin'. core/Dockerfile.frag must install \
+core/bin/check-gherkin-steps.py at /usr/local/bin/check-gherkin-steps, and python3-minimal for it (task tqt.1.1)" ;;
+    esac
+else
+    echo "booted.test: SKIPPED the check-gherkin-steps run, not passed: $IMAGE has no 35-editor-extensions (the stand-in carries no core packages)"
+fi
+
 echo "booted.test: after init, $USER_NAME has a usable login shell ($shell) and it runs; a \
 root-owned $damaged is repaired on the next boot and reported by name; the boot after that \
 changes nothing; with /config shadowed by a tmpfs all agent state directories still exist and \

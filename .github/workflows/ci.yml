@@ -600,6 +600,18 @@ jobs:
       - name: the size check can actually fail
         run: bash core/bin/check-md-size.test.sh
 
+  check-gherkin-steps:
+    needs: changes
+    if: needs.changes.outputs.scope != 'docs-only'
+    # A step text in two roles. It fails without anybody noticing three ways:
+    # green having read nothing, an And given the wrong role, or text compared
+    # otherwise than Cucumber compares it.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: check-gherkin-steps refuses one step text in two roles, as Cucumber would read it
+        run: bash core/bin/check-gherkin-steps.test.sh
+
   core-build:
     needs: changes
     if: needs.changes.outputs.scope != 'docs-only' && needs.changes.outputs.image == 'yes'
@@ -1022,7 +1034,7 @@ jobs:
   # The one check branch protection requires. Named so it never changes.
   ci-green:
     if: always()
-    needs: [changes, ci-scripts, agent-rules, agent-docs, bash-syntax, git-credential-helper, state-ownership, editor-leftovers, editor-extensions, editor-settings, ai-memory, measures, reaper, nested-docker, beads, gradle-defaults, jail-wrappers, agent-state-dirs, agent-skills, compose-versions, image-fields, php-keyring, devcontainer-metadata, md-size, core-build, core-booted, discover-stacks, stack-build, declared-extensions, lint, typecheck, unit, package, integration, the-move, guard-is-sound, nothing-was-dropped]
+    needs: [changes, ci-scripts, agent-rules, agent-docs, bash-syntax, git-credential-helper, state-ownership, editor-leftovers, editor-extensions, editor-settings, ai-memory, measures, reaper, nested-docker, beads, gradle-defaults, jail-wrappers, agent-state-dirs, agent-skills, compose-versions, image-fields, php-keyring, devcontainer-metadata, md-size, check-gherkin-steps, core-build, core-booted, discover-stacks, stack-build, declared-extensions, lint, typecheck, unit, package, integration, the-move, guard-is-sound, nothing-was-dropped]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
