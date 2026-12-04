@@ -306,6 +306,83 @@ run "$d"
 check "outside a git repository, with no argument, it refuses" "$STATUS" 2
 check "and says why" "$(has "$OUT" "not inside a git repository")" yes
 
+# --- where the project runs Cucumber, steps are grouped by the definition they
+# bind to (story tqt.4, task tqt.4.1). The runner is named in the SRS by one
+# line, "Cucumber messages command: <command>", and its NDJSON messages are
+# read. The fixtures in check-gherkin-steps.test.fixture/ were recorded once
+# from cucumber-js 11.3.0 with `cucumber-js --dry-run --format message` (each
+# carries its meta message, naming the version, and its .feature as a source
+# message); the stand-in runner is `cat`, so CI needs no Cucumber. The ways it
+# fails without anybody noticing:
+#   - **a runner that did not run reads as a clean one**: it fails, times out
+#     or prints nothing, and the check passes over no definitions;
+#   - **the line is not found, or one of two is chosen silently**, and the
+#     project is checked by text alone believing its runner was read;
+#   - **a binding is misread**: two texts in two roles on one definition, a
+#     definition taking a Doc String in one place and none in another, or a
+#     step matching two definitions, all pass.
+FIX="$HERE/check-gherkin-steps.test.fixture"
+# A repository with one harmless tracked .feature, and an SRS naming the runner
+# given (none when empty).
+project() {
+    local d; d=$(fixture "a.feature=Feature: A
+  Scenario: one
+    Given one
+")
+    mkdir -p "$d/docs/SRS"
+    printf '# Testing\n\n%s\n' "$1" > "$d/docs/SRS/testing.md"
+    git -C "$d" init -q; git -C "$d" add a.feature docs
+    printf '%s' "$d"
+}
+
+echo "-- a runner's messages, read"
+run "$(project "Cucumber messages command: cat $FIX/clean.ndjson")"
+check "each definition bound in one role passes" "$STATUS" 0
+check "  saying how much of the runner it read" "$(has "$OUT" "3 step(s) bound to 3 definition(s)")" yes
+
+run "$(project "Cucumber messages command: cat $FIX/roles.ndjson")"
+check "one definition binding two texts in two roles fails" "$STATUS" 1
+check "  naming the definition and where it is" "$(has "$OUT" '/^the image (?:is|was) built$/ at features/steps/s.js:2')" yes
+check "  and where it is a precondition" "$(has "$OUT" "as Given at features/a.feature:3")" yes
+check "  and where it is an outcome" "$(has "$OUT" "as Then at features/a.feature:5")" yes
+
+run "$(project "Cucumber messages command: cat $FIX/args.ndjson")"
+check "one definition bound with and without an argument fails" "$STATUS" 1
+check "  naming each kind and where" "$(has "$OUT" "with a Doc String at features/a.feature:6") $(has "$OUT" "with a Data Table at features/a.feature:12") $(has "$OUT" "with no argument at features/a.feature:3")" "yes yes yes"
+
+run "$(project "Cucumber messages command: cat $FIX/ambiguous.ndjson")"
+check "a step bound to two definitions fails" "$STATUS" 1
+check "  naming the step" "$(has "$OUT" '"the cache is warm" at features/a.feature:3 is bound to more than one definition')" yes
+check "  and both definitions" "$(has "$OUT" "the cache is warm at features/steps/s.js:2") $(has "$OUT" '/^the cache is (warm|cold)$/ at features/steps/s.js:3')" "yes yes"
+
+echo "-- a runner that did not run"
+run "$(project "Cucumber messages command: cat $FIX/failing.stderr >&2; exit 1")"
+check "a failing runner is refused" "$STATUS" 2
+check "  saying it exited non-zero" "$(has "$OUT" "exited 1")" yes
+check "  with its own stderr" "$(has "$OUT" "SyntaxError: Unexpected end of input")" yes
+CHECK_GHERKIN_STEPS_TIMEOUT=1 run "$(project "Cucumber messages command: sleep 30")"
+check "a runner that times out is refused" "$STATUS" 2
+check "  saying it timed out" "$(has "$OUT" "did not finish within 1 second(s)")" yes
+CHECK_GHERKIN_STEPS_TIMEOUT=soon run "$(project "Cucumber messages command: cat $FIX/clean.ndjson")"
+check "a timeout that is not a number of seconds is refused" "$STATUS $(has "$OUT" "whole number of seconds")" "2 yes"
+run "$(project "Cucumber messages command: true")"
+check "a runner that prints no messages is refused" "$STATUS" 2
+check "  saying so" "$(has "$OUT" "printed no Cucumber messages")" yes
+
+echo "-- the line"
+d=$(project "Cucumber messages command: cat $FIX/clean.ndjson")
+printf 'Cucumber messages command: cat %s\n' "$FIX/roles.ndjson" > "$d/docs/SRS/other.md"
+run "$d"
+check "two lines in the SRS are refused" "$STATUS" 2
+check "  naming both" "$(has "$OUT" "docs/SRS/testing.md:3") $(has "$OUT" "docs/SRS/other.md:1")" "yes yes"
+d=$(project "")
+rm -r "$d/docs/SRS"; printf '# SRS\n\nCucumber messages command: cat %s\n' "$FIX/roles.ndjson" > "$d/docs/SRS.md"
+run "$d"
+check "a single docs/SRS.md is read too" "$STATUS" 1
+run "$(project "")"
+check "with no line, it checks by text, as before" "$STATUS" 0
+check "  saying once that no runner was named" "$(grep -c "no Cucumber runner is named" <<<"$OUT")" 1
+
 if [ "$failures" -gt 0 ]; then
     echo "check-gherkin-steps.test: $failures failure(s)"
     exit 1
