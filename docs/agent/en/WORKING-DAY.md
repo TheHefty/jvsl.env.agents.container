@@ -84,6 +84,12 @@ offered to its epic.
 yes with `review-drop`, which says why; `bd` itself refuses to close a task the review has not let
 through.
 
+**A story or a debt is verified live, and the reports can say so.** At refinement, one whose every
+scenario passed in every project it was requested for, at the release of that project's latest
+request, as the `verify` skill reported there, is closed by the agenda through `refine-verify`, the
+reports cited as the reason. Anything short of that — a failure, a scenario not applicable, a project
+that has not reported — is listed with what is missing, and closes only on the developer's yes.
+
 ## The journal
 
 The retro is **never skipped**. On a short day it is short, but it runs. The agent reports four
