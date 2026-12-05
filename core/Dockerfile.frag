@@ -588,9 +588,13 @@ ENV CLAUDE_CONFIG_DIR=/config/.claude
 # is a moving target — assets can be replaced without the URL changing. Bump the
 # two together, and read the release notes on the way: this dependency's minor
 # versions are where its threat model changes.
+#
+# v3.7.1 (task mfn.1.1): the asset's .sha256 and the release notes agree on the
+# digest. ai-jail 3 opens an access checklist in a project it has not onboarded,
+# and the wrappers answer it before launching (jail_onboard, core/bin/jail-common.sh).
 RUN curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 15 \
-    https://github.com/akitaonrails/ai-jail/releases/download/v2.6.4/ai-jail-linux-x86_64.tar.gz -o /tmp/ai-jail.tar.gz \
-    && echo "7749b73435686b783567bf0427f7cdf4faf7783ac31b1d590d0454048b243d4b  /tmp/ai-jail.tar.gz" | sha256sum -c - \
+    https://github.com/akitaonrails/ai-jail/releases/download/v3.7.1/ai-jail-linux-x86_64.tar.gz -o /tmp/ai-jail.tar.gz \
+    && echo "acb38f314bb067d18844ce2d3d2f172e67bfe014b7b8a457e38c9a26e020d0ef  /tmp/ai-jail.tar.gz" | sha256sum -c - \
     && tar -xzf /tmp/ai-jail.tar.gz -C /usr/local/bin \
     && rm /tmp/ai-jail.tar.gz \
     && chmod +x /usr/local/bin/ai-jail

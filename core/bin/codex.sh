@@ -68,4 +68,8 @@ jail_args=(
   --env CODEX_JAILED=1
 )
 
+# The project is onboarded under ai-jail 3 before the launch, with the
+# arguments the launch passes; a blocker left refuses it here, named (task
+# mfn.1.1, jail_onboard in jail-common.sh).
+jail_onboard codex "${jail_args[@]}"
 exec ai-jail "${jail_args[@]}" codex "$@"
