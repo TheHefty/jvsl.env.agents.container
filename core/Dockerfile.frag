@@ -536,6 +536,18 @@ RUN npm install -g @openai/codex
 # directories at boot, since ai-jail maps only what already exists.
 RUN npm install -g opencode-ai
 
+# 6.0.2 The Antigravity CLI, `agy` (story agy-is-installed-from-google-s-
+# manifest-and-runs-sandboxed-keeping-its-login, task 6ol.1.2), from Google's
+# manifest for the image's architecture: the archive it names, checked against
+# the sha512 it gives, installed at /usr/bin/agy. No remote script runs, and
+# `agy install`, which edits shell profiles, is not run. Unpinned like the three
+# above; the hash is what fails the build on a replaced asset. The script is
+# copied in, run and removed in one step, so neither it nor the 300 MB archive
+# stays in a layer. Its wrapper and login are task 6ol.1.3's.
+COPY core/build/fetch-agy.sh /tmp/fetch-agy.sh
+RUN bash /tmp/fetch-agy.sh "$(dpkg --print-architecture)" /usr/bin/agy \
+    && rm /tmp/fetch-agy.sh
+
 # 6.1 Keeps the CLI's whole state inside /config/.claude — the directory
 # `start` bind-mounts from the host — instead of only its credentials. By
 # default the credentials land in ~/.claude (mounted, so they survive) but

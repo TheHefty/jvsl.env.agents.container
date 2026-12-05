@@ -601,6 +601,19 @@ jobs:
       - name: the check can actually fail
         run: bash core/check-devcontainer-metadata.test.sh
 
+  fetch-agy:
+    needs: changes
+    if: needs.changes.outputs.scope != 'docs-only'
+    # The step that installs agy from Google's manifest (task 6ol.1.2), against
+    # a manifest and an archive the test serves as file:// URLs: a differing
+    # sha512, an unreadable or incomplete manifest and an archive of another
+    # shape each fail naming the URL, and install nothing.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: agy is installed from Google's manifest only when its sha512 matches
+        run: bash core/build/fetch-agy.test.sh
+
   md-size:
     # A Markdown file past 50 KiB stops being read and starts being skimmed,
     # which is worse than being short: it still looks authoritative. Nothing
@@ -1092,7 +1105,7 @@ jobs:
   # The one check branch protection requires. Named so it never changes.
   ci-green:
     if: always()
-    needs: [changes, ci-scripts, agent-rules, agent-docs, bash-syntax, git-credential-helper, state-ownership, editor-leftovers, editor-extensions, editor-settings, ai-memory, measures, reaper, nested-docker, beads, gradle-defaults, jail-wrappers, agent-state-dirs, agent-skills, compose-versions, image-fields, php-keyring, devcontainer-metadata, md-size, check-gherkin-steps, check-conventions, npm-audit, core-build, core-booted, discover-stacks, stack-build, declared-extensions, lint, typecheck, unit, package, integration, the-move, guard-is-sound, nothing-was-dropped]
+    needs: [changes, ci-scripts, agent-rules, agent-docs, bash-syntax, git-credential-helper, state-ownership, editor-leftovers, editor-extensions, editor-settings, ai-memory, measures, reaper, nested-docker, beads, gradle-defaults, jail-wrappers, fetch-agy, agent-state-dirs, agent-skills, compose-versions, image-fields, php-keyring, devcontainer-metadata, md-size, check-gherkin-steps, check-conventions, npm-audit, core-build, core-booted, discover-stacks, stack-build, declared-extensions, lint, typecheck, unit, package, integration, the-move, guard-is-sound, nothing-was-dropped]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

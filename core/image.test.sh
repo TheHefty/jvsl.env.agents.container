@@ -554,6 +554,15 @@ docker run --rm --network none --entrypoint /bin/bash "$IMAGE" -c \
     || fail "opencode in $IMAGE is not the wrapper at /usr/local/bin/opencode, or /usr/bin/opencode does not run. \
 core/Dockerfile.frag installs opencode-ai with npm and copies core/bin/opencode.sh over it"
 
+# **agy is there, installed from Google's manifest** (story agy-is-installed-
+# from-google-s-manifest-and-runs-sandboxed-keeping-its-login, task 6ol.1.2):
+# /usr/bin/agy runs and reports a version. core/build/fetch-agy.sh installs it
+# at build time, checking the archive's sha512 against the manifest's.
+agy_version="$(docker run --rm --network none --entrypoint /bin/bash "$IMAGE" -c \
+    'HOME=/tmp timeout 60 /usr/bin/agy --version 2>/dev/null' || true)"
+[[ "$agy_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || fail "/usr/bin/agy in $IMAGE does not run or report a version \
+(got '$agy_version'): core/Dockerfile.frag installs it with core/build/fetch-agy.sh"
+
 # **ps runs, because Codex cannot start without it.** Codex records its
 # background server's process with `ps`, and on 2026-10-07 it stopped at start
 # with "failed to invoke ps … No such file or directory": the base image ships
