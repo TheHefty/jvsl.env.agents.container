@@ -364,6 +364,20 @@ if [ -f "$GRADLE_DEFAULTS" ]; then
     JAIL_COMMON_ARGS+=(--map "$GRADLE_DEFAULTS:/config/.gradle/gradle.properties")
 fi
 
+# The legacy file may disappear during --init or the launch. Remember the
+# notice by canonical project path, under the user's state directory.
+jail_notice_legacy_policy() {
+  [[ -f .ai-jail && ! -L .ai-jail ]] || return 0
+  local project digest notices store
+  project="$(pwd -P)"
+  digest="$(printf '%s' "$project" | sha256sum)"
+  notices="${XDG_STATE_HOME:-$HOME/.local/state}/jvsl/ai-jail-migration-notices"
+  store="${XDG_CONFIG_HOME:-$HOME/.config}/ai-jail"
+  if (umask 077; mkdir -p -- "$notices" && mkdir -- "$notices/${digest%% *}") 2>/dev/null; then
+    printf '%s\n' "ai-jail 3 moves this project's .ai-jail to $store, keeping only restrictions. If the file is tracked, its deletion will appear in git status." >&2
+  fi
+}
+
 # **jail_onboard <harness> <launch arguments...>: a project is onboarded before
 # an agent launches in it** (story the-agents-start-under-ai-jail-3-7-1-in-a-
 # project-never-onboarded-with-or-without-a-terminal, task mfn.1.1). ai-jail 3
@@ -408,6 +422,7 @@ jail_onboard() {
       printf '%s' "$out"
     }
     codes() { jq -r '.blockers[].code' <<<"$1"; }
+    jail_notice_legacy_policy
     st="$(status)" || exit 1
     if codes "$st" | grep -qx onboarding_required; then
       out="$(ai-jail "${init[@]}" --init "$harness" 2>&1)" \
