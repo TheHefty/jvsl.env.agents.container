@@ -43,6 +43,10 @@ as "the epic above", it now links to it by name, because "above" stopped meaning
 | [an SRS change is agreed knowing what it does to the charter's deadline and hours](an-srs-change-is-agreed-knowing-what-it-does-to-the-charters-deadline-and-hours.md) |
 | [a project's code conventions are agreed in a document the agent works by](a-projects-code-conventions-are-agreed-in-a-document-the-agent-works-by.md) |
 | [a step's text means one thing across a project's scenarios](a-steps-text-means-one-thing-across-a-projects-scenarios.md) |
+| [the agent acts on GitHub as the App its project names](the-agent-acts-on-github-as-the-app-its-project-names.md) |
+| [the Antigravity CLI runs in the container, sandboxed like the other agents](the-antigravity-cli-runs-in-the-container-sandboxed-like-the-other-agents.md) |
+| [the agents run under ai-jail 3, the image answering its first-run checklist](the-agents-run-under-ai-jail-3-the-image-answering-its-first-run-checklist.md) |
+| [the image runs ai-memory 3 without risking the store or leaving its server open](the-image-runs-ai-memory-3-without-risking-the-store-or-leaving-its-server-open.md) |
 
 [Epics named but not decomposed](epics-named-but-not-decomposed.md) — the list kept so the first
 release did not close the door on them, now closed out.

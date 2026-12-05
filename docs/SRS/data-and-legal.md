@@ -33,6 +33,9 @@ keeps them under `/config/ai-memory` on the persistent `/config` volume: a git-b
 SQLite index, served by the per-container MCP server on loopback. A one-time migration to the
 Open Knowledge Format archives a full copy of the store under `/config/ai-memory-backups` on the
 same volume before rewriting it; that archive is not removed afterwards.
+From the epic `the-image-runs-ai-memory-3-without-risking-the-store-or-leaving-its-server-open`,
+the boot hook also writes a full backup there before any newer binary migrates the store, and the
+store holds the root token its server requires, under `auth-tokens/`.
 
 - **Where it rests:** `/config/ai-memory` (store) and `/config/ai-memory-backups` (migration
   archive), both on the project's named `/config` volume, which survives rebuilds.
@@ -66,7 +69,7 @@ an entry is never sent where anyone can read it.
 - **The three agent CLIs:** no equivalent setting was found for them, and none is set. Their
   behaviour is their own.
 - **ai-memory:** runs on loopback inside the container; its port is never published and nested
-  containers cannot reach it. Nothing is sent by it except to the loopback MCP clients.
+  containers cannot reach it. From ai-memory 3, it answers only a client holding its token. Nothing is sent by it except to the loopback MCP clients.
 - **The extension itself:** no telemetry, as stated above.
 
 ## The extension's own processing
