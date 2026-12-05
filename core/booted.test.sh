@@ -498,6 +498,11 @@ if not os.path.lexists(path):
             grep -qF "Using file-based secret storage at /config/.config/antigravity/plugin-secrets.json" "$1"/log/*.log
         ' _ "$agy_state" || fail "agy attempted a background update or did not use its mapped config directory"
         echo "booted.test: agy starts in the jail, preserves its state and disables automatic updates"
+        agy_probe="$(cd "$(dirname "${BASH_SOURCE[0]}")/../scripts" && pwd)/agy-discovery.py"
+        docker exec -i -u "$USER_NAME" -e HOME=/config -w "$JAIL_PROJECT" "$NAME" \
+            python3 - /usr/local/bin/agy < "$agy_probe" \
+            || fail "agy did not discover the image skills inside its jail"
+
     fi
 
     # **An agent started from / is refused before the jail opens** (debt 7j3).
