@@ -447,6 +447,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: the sandbox is handed what it cannot inherit
         run: bash core/bin/jail-wrappers.test.sh
+      - name: a project is onboarded under ai-jail 3 before an agent launches in it
+        run: bash core/bin/jail-onboard.test.sh
       - name: bd closes a task only through the review, all or none, and is bd otherwise
         run: bash core/bin/bd.test.sh
       # And nothing it should not be. A variable passed into the sandbox ends up

@@ -15,11 +15,9 @@
 # not on PATH: it is not a command, and /usr/local/lib is where the image puts
 # it.
 #
-# Two of the flags below relax ai-jail's baseline, and neither can be moved into
-# a project's .ai-jail: ai-jail refuses both from project config ("ignored
-# because it weakens the baseline sandbox"), so that cloning a repo can never
-# widen the sandbox it runs under. Which leaves the image — the operator's side
-# of that line — as the only place they can be decided:
+# Network and agent-state are grants from the image. The ai-jail 3.0.0
+# migration imports restrictions from a repository's legacy .ai-jail into
+# the external project policy and drops access requests from that file.
 #
 #   --network      ai-jail otherwise passes --unshare-net, i.e. a network
 #                  namespace holding nothing but lo. No agent here can reach its
@@ -34,9 +32,10 @@
 #                  mapped rw, which does let an agent edit its own settings —
 #                  accepted, because the alternative is an unusable wrapper.
 #
-# --no-save-config is not a relaxation but the opposite: without it ai-jail
-# writes the two flags above into the project's .ai-jail, then refuses to honour
-# what it just wrote, and warns about it on every single run.
+# --no-save-config keeps an ordinary launch from rewriting trusted policy.
+# The 3.0.0 and 3.0.1 release notes distinguish read-only status from writable
+# migration. The onboarding spike on 3.7.1 showed that --init requires this
+# flag to be omitted, so jail_onboard omits it only for that call.
 #   --no-display, --no-docker
 #                  **Passed explicitly because an upstream default is not a
 #                  contract.** Both are ai-jail's defaults today, so these change
@@ -292,16 +291,9 @@ fi
 #
 # rw and not ro, because connecting to a unix socket needs write permission.
 #
-# This cannot live in a project's .ai-jail, and for a different reason than the
-# two flags at the top of this file: not that it weakens the baseline, but that
-# /config/.docker is outside the project directory, so ai-jail drops it as an
-# outside map and says so — `project .ai-jail map /config/.docker outside
-# project ignored (use --rw-map/--ro-map or global config)`. Verified against
-# v1.20.1; section 7 of core/Dockerfile.frag now pins v2.6.4, and the six flags
-# this file passes were checked against that binary rather than its release
-# notes. The behaviour above was not re-observed. Which leaves the
-# image, the same as --network and --agent-state, or the operator's own
-# ~/.ai-jail.
+# The 3.0.0 migration drops outside maps requested by a legacy repository
+# .ai-jail. This map is supplied by the image, alongside network and agent
+# state, so the project cannot grant it to itself.
 #
 # Not --docker, which exists and would be the obvious reach. That flag mounts
 # the *host* socket and upstream describes it as effectively host-root; this
@@ -356,10 +348,94 @@ fi
 # that file is usually for — which is a widening this does not make. Read-only
 # because a default the agent could edit is a default for nobody.
 #
-# Only when the source exists: ai-jail v2.6.4 skips a missing source with a
+# Only when the source exists: ai-jail skips a missing source with a
 # warning, but every other stack's image has no such file and should not print
 # one on every start.
 GRADLE_DEFAULTS="${GRADLE_DEFAULTS:-/etc/jvsl/gradle.properties}"
 if [ -f "$GRADLE_DEFAULTS" ]; then
     JAIL_COMMON_ARGS+=(--map "$GRADLE_DEFAULTS:/config/.gradle/gradle.properties")
 fi
+
+# The legacy file may disappear during --init or the launch. Remember the
+# notice by canonical project path, under the user's state directory.
+jail_notice_legacy_policy() {
+  [[ -f .ai-jail && ! -L .ai-jail ]] || return 0
+  local project digest notices store
+  project="$(pwd -P)"
+  digest="$(printf '%s' "$project" | sha256sum)"
+  notices="${XDG_STATE_HOME:-$HOME/.local/state}/jvsl/ai-jail-migration-notices"
+  store="${XDG_CONFIG_HOME:-$HOME/.config}/ai-jail"
+  if (umask 077; mkdir -p -- "$notices" && mkdir -- "$notices/${digest%% *}") 2>/dev/null; then
+    printf '%s\n' "ai-jail 3 moves this project's .ai-jail to $store, keeping only restrictions. If the file is tracked, its deletion will appear in git status." >&2
+  fi
+}
+
+# **jail_onboard <harness> <launch arguments...>: a project is onboarded before
+# an agent launches in it** (story the-agents-start-under-ai-jail-3-7-1-in-a-
+# project-never-onboarded-with-or-without-a-terminal, task mfn.1.1). ai-jail 3
+# opens an interactive access checklist in a project it has never seen, and
+# with no terminal exits 1 instead. The wrappers answer it the way the
+# checklist would, with the grants they are about to pass:
+#
+#   - `ai-jail <args> status --json -- <harness>` says whether the project
+#     still needs onboarding: onboarding_required among its blockers. It exits 0
+#     whatever it reports, and prints a human report on stderr, kept out of the
+#     way here;
+#   - if so, `ai-jail <args> --init <harness>` saves the project's profile with
+#     those grants, and the profile it names ("Config saved to <path>") is
+#     marked onboarding_complete = true. --no-save-config, which every launch
+#     passes, is left out of this one call: --init refuses it, measured on 3.7.1;
+#   - status is read again, and any blocker left refuses the launch, printing
+#     the blocker's code and message as ai-jail gave them.
+#
+# A project already onboarded is not written again. Two agents starting at once
+# in a fresh project take one lock, so the second reads the first's mark rather
+# than writing over it. The field is undocumented upstream, an accepted risk in
+# the SRS's Security section (#471): core/booted.test.sh fails on a release
+# where a profile marked onboarded still reports onboarding_required, and so
+# does this, naming both.
+jail_onboard() {
+  local harness="$1"; shift
+  local -a launch=("$@") init=()
+  local a
+  for a in "${launch[@]}"; do [ "$a" = --no-save-config ] || init+=("$a"); done
+  local lock="${JAIL_ONBOARD_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/jail-onboard-$(id -u).lock}"
+  (
+    flock 9
+    refuse() { echo "$harness: refused: $*" >&2; exit 1; }
+    status() {
+      local out err
+      err="$(mktemp)"
+      out="$(ai-jail "${launch[@]}" status --json -- "$harness" 2>"$err")" \
+        || { a="$(tail -n 1 "$err")"; rm -f "$err"; refuse "ai-jail could not report the project's status, so nothing was launched. ai-jail said: $a"; }
+      rm -f "$err"
+      jq -e '.blockers | type == "array"' <<<"$out" >/dev/null 2>&1 \
+        || refuse "ai-jail's status --json has no blockers list, so whether the project is onboarded cannot be told. It printed: $(head -c 300 <<<"$out")"
+      printf '%s' "$out"
+    }
+    codes() { jq -r '.blockers[].code' <<<"$1"; }
+    jail_notice_legacy_policy
+    st="$(status)" || exit 1
+    if codes "$st" | grep -qx onboarding_required; then
+      out="$(ai-jail "${init[@]}" --init "$harness" 2>&1)" \
+        || refuse "the project's ai-jail profile could not be saved, so the access checklist would open. ai-jail said: $(tail -n 1 <<<"$out")"
+      profile="$(sed -n 's/^.*Config saved to //p' <<<"$out" | tail -n 1)"
+      [ -f "$profile" ] || refuse "ai-jail --init named no profile it saved (it said: $(tail -n 1 <<<"$out")), so the project cannot be marked onboarded."
+      # Only the top-level key, before the first table.
+      tmp="$(mktemp "$profile.XXXXXX")"
+      awk 'BEGIN { done = 0 } /^\[/ { table = 1 }
+           !table && /^onboarding_complete[[:space:]]*=/ { print "onboarding_complete = true"; done = 1; next }
+           { print } END { exit !done }' "$profile" > "$tmp" \
+        || { rm -f "$tmp"; refuse "$profile has no top-level onboarding_complete field, so the project cannot be marked onboarded: an ai-jail release has changed it."; }
+      chmod --reference="$profile" "$tmp" 2>/dev/null || true
+      mv -f "$tmp" "$profile"
+      echo "$harness: ai-jail had not onboarded this project; its profile was saved with the grants the wrapper passes and marked onboarded: $profile" >&2
+      st="$(status)" || exit 1
+      if codes "$st" | grep -qx onboarding_required; then
+        refuse "the profile marked onboarding_complete = true still reports onboarding_required, so ai-jail no longer reads that field: $profile"
+      fi
+    fi
+    left="$(jq -r '[.blockers[] | select(.code != "none") | "\(.code): \(.message)"] | join("; ")' <<<"$st")"
+    [ -z "$left" ] || refuse "ai-jail reports what keeps the agent from starting, so it was not launched: $left"
+  ) 9>"$lock"
+}
