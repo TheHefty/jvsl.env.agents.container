@@ -452,6 +452,32 @@ if docker exec "$NAME" sh -c 'command -v ai-jail >/dev/null && command -v claude
         jail_onboard bash "${JAIL_COMMON_ARGS[@]}"
         ai-jail "${JAIL_COMMON_ARGS[@]}" bash -c "$1"' _ "$1"; }
 
+    # Start with a real socket node and a visible file to make both checks
+    # distinguish restrictions from a fixture that was absent all along.
+    legacy_project="$JAIL_PROJECT/legacy-policy"
+    docker exec "$NAME" python3 -c '
+import os, socket
+path = "/var/run/docker.sock"
+if not os.path.lexists(path):
+    with socket.socket(socket.AF_UNIX) as sock:
+        sock.bind(path)
+'
+    docker exec "$NAME" test -S /var/run/docker.sock || fail "legacy policy fixture has no Docker socket"
+    docker exec -u "$USER_NAME" "$NAME" bash -c '
+        set -eu
+        mkdir -p "$1/private"
+        printf "visible outside the jail\n" > "$1/private/fake-secret"
+        printf "docker=true\nmask=[\"private\"]\n" > "$1/.ai-jail"
+        test -s "$1/private/fake-secret"
+    ' _ "$legacy_project"
+    original_jail_project="$JAIL_PROJECT"
+    JAIL_PROJECT="$legacy_project"
+    jail_run 'test ! -S /var/run/docker.sock && test -d private && test -z "$(ls -A private)"' \
+        || fail "legacy project policy exposed Docker or failed to mask the private directory"
+    docker exec "$NAME" test ! -e "$legacy_project/.ai-jail" \
+        || fail "ai-jail did not migrate the legacy policy out of the checkout"
+    JAIL_PROJECT="$original_jail_project"
+
     # **An agent started from / is refused before the jail opens** (debt 7j3).
     # From /, ai-jail's project bind would cover the jail's fresh /proc, /dev
     # and /tmp with the container's own. The refusal comes from jail-common,
