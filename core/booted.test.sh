@@ -443,9 +443,13 @@ if docker exec "$NAME" sh -c 'command -v ai-jail >/dev/null && command -v claude
     JAIL_PROJECT=/config/workspace
     docker exec -u "$USER_NAME" "$NAME" mkdir -p "$JAIL_PROJECT" \
         || fail "could not make $JAIL_PROJECT as $USER_NAME for the jail to start in"
+    # Onboarded first, as the wrappers onboard (task mfn.1.1): ai-jail 3 opens
+    # its access checklist in a project it has not seen, and with no terminal
+    # exits 1 instead.
     jail_run() { docker exec -u "$USER_NAME" -e HOME=/config -w "$JAIL_PROJECT" "$NAME" bash -c '
         set -euo pipefail
         source /usr/local/lib/jail-common.sh
+        jail_onboard bash "${JAIL_COMMON_ARGS[@]}"
         ai-jail "${JAIL_COMMON_ARGS[@]}" bash -c "$1"' _ "$1"; }
 
     # **An agent started from / is refused before the jail opens** (debt 7j3).
@@ -456,6 +460,74 @@ if docker exec "$NAME" sh -c 'command -v ai-jail >/dev/null && command -v claude
     [[ "$refusal" == *"refused: the agent was started from /,"* ]] \
         || fail "claude started from / was not refused before the jail opened: $(printf '%s' "$refusal" | tail -3)"
     echo "booted.test: claude started from / is refused before the jail opens"
+
+    # **An agent starts in a project ai-jail 3 has never onboarded, with a
+    # terminal and without one** (story the-agents-start-under-ai-jail-3-7-1-in-
+    # a-project-never-onboarded-with-or-without-a-terminal, task mfn.1.1).
+    # ai-jail 3 opens an interactive access checklist there, and with no
+    # terminal exits 1; the wrappers onboard the project first, with the grants
+    # they pass. Onboarding happens before Bun, so this measures it on a runner
+    # too: under SKIP_JAIL the agent may still abort afterwards, and what is
+    # checked is that the wrapper did not refuse, did not hang on the checklist,
+    # and left the project onboarded. Measured against the real ai-jail, so a
+    # release that changes the undocumented onboarding_complete field — an
+    # accepted risk in the SRS's Security section (#471) — fails here, naming
+    # the field and the blocker, rather than in a project.
+    onboard_status() { docker exec -u "$USER_NAME" -e HOME=/config -w "$1" "$NAME" bash -c '
+        set -euo pipefail
+        source /usr/local/lib/jail-common.sh 2>/dev/null
+        ai-jail "${JAIL_COMMON_ARGS[@]}" status --json -- "$1" 2>/dev/null' _ "$2"; }
+    onboarded() { # onboarded <project> <agent> <how it was started>
+        local st
+        st="$(onboard_status "$1" "$2")" || fail "ai-jail could not report the status of $1 after $2 started there $3"
+        jq -e '.harnesses[0].onboarding_complete == true' <<<"$st" >/dev/null \
+            || fail "$2 started $3 in a project never onboarded, and ai-jail does not report it onboarded: $(jq -c '.harnesses' <<<"$st")"
+        jq -e '[.blockers[].code] | index("onboarding_required") | not' <<<"$st" >/dev/null \
+            || fail "a profile marked onboarding_complete = true still reports onboarding_required in $1: ai-jail no longer reads the field the wrappers set. Blockers: $(jq -c '[.blockers[].code]' <<<"$st")"
+        # The grants saved are the ones the wrapper passes, and nothing more:
+        # the network open, the agent's state allowed, and SSH, GitHub's own
+        # login and the caller's environment still restricted.
+        jq -e '(.grants.restricted | sort) == ["full_github", "full_ssh", "inherit_environment"]
+               and (.grants.allowed | index("agent_state"))
+               and (.grants.open | index("unrestricted_network"))' <<<"$st" >/dev/null \
+            || fail "after $2 onboarded $1 $3, its grants are not the ones the wrapper passes: $(jq -c '.grants' <<<"$st")"
+    }
+    started() { # started <agent> <how> <rc> <output>
+        [ "$3" != 124 ] || fail "$1 hung $2 in a project never onboarded, which is what ai-jail's access checklist does: $(printf '%s' "$4" | tail -5)"
+        [[ "$4" != *"$1: refused:"* ]] || fail "$1 was refused $2 in a project never onboarded: $(printf '%s' "$4" | grep -F "$1: refused:" | head -3)"
+        [ -n "${SKIP_JAIL:-}" ] || [ "$3" = 0 ] \
+            || fail "$1 did not start $2 in a project never onboarded (exit $3): $(printf '%s' "$4" | tail -5)"
+    }
+    for agent in claude codex opencode; do
+        proj="/config/onboard/$agent-no-terminal"
+        docker exec -u "$USER_NAME" "$NAME" mkdir -p "$proj"
+        rc=0; out="$(docker exec -u "$USER_NAME" -e HOME=/config -w "$proj" "$NAME" timeout 120 "$agent" --version </dev/null 2>&1)" || rc=$?
+        started "$agent" "with no terminal" "$rc" "$out"
+        onboarded "$proj" "$agent" "with no terminal"
+        echo "booted.test: $agent starts with no terminal in a project never onboarded, onboarded with the wrapper's grants"
+
+        proj="/config/onboard/$agent-terminal"
+        docker exec -u "$USER_NAME" "$NAME" mkdir -p "$proj"
+        rc=0; out="$(docker exec -u "$USER_NAME" -e HOME=/config -w "$proj" "$NAME" timeout 120 script -qec "$agent --version" /dev/null 2>&1)" || rc=$?
+        started "$agent" "in a terminal" "$rc" "$out"
+        onboarded "$proj" "$agent" "in a terminal"
+        echo "booted.test: $agent starts in a terminal in a project never onboarded, with no checklist"
+    done
+    # Two agents starting at once in a fresh project take one lock: the second
+    # reads the first's mark instead of racing it on the profile.
+    proj=/config/onboard/both
+    docker exec -u "$USER_NAME" "$NAME" mkdir -p "$proj"
+    rc=0; out="$(docker exec -u "$USER_NAME" -e HOME=/config -w "$proj" "$NAME" bash -c '
+        timeout 120 claude --version </dev/null > /tmp/both-claude 2>&1 & c=$!
+        timeout 120 codex --version </dev/null > /tmp/both-codex 2>&1 & x=$!
+        a=0; wait "$c" || a=$?; b=0; wait "$x" || b=$?
+        cat /tmp/both-claude /tmp/both-codex
+        if [ "$a" = 124 ] || [ "$b" = 124 ]; then exit 124; fi
+        [ "$a" = 0 ] && [ "$b" = 0 ]' 2>&1)" || rc=$?
+    started "claude and codex" "at once" "$rc" "$out"
+    [[ "$out" != *"refused:"* ]] || fail "two agents started at once in a fresh project, and one was refused: $(printf '%s' "$out" | grep -F 'refused:' | head -3)"
+    onboarded "$proj" codex "at once with claude"
+    echo "booted.test: two agents started at once in a project never onboarded both start, and it is onboarded"
 
   if [ -n "${SKIP_JAIL:-}" ]; then
     echo "booted.test: SKIPPED the agents' --version and skill discovery through the jail, not passed: $SKIP_JAIL"

@@ -363,3 +363,72 @@ GRADLE_DEFAULTS="${GRADLE_DEFAULTS:-/etc/jvsl/gradle.properties}"
 if [ -f "$GRADLE_DEFAULTS" ]; then
     JAIL_COMMON_ARGS+=(--map "$GRADLE_DEFAULTS:/config/.gradle/gradle.properties")
 fi
+
+# **jail_onboard <harness> <launch arguments...>: a project is onboarded before
+# an agent launches in it** (story the-agents-start-under-ai-jail-3-7-1-in-a-
+# project-never-onboarded-with-or-without-a-terminal, task mfn.1.1). ai-jail 3
+# opens an interactive access checklist in a project it has never seen, and
+# with no terminal exits 1 instead. The wrappers answer it the way the
+# checklist would, with the grants they are about to pass:
+#
+#   - `ai-jail <args> status --json -- <harness>` says whether the project
+#     still needs onboarding: onboarding_required among its blockers. It exits 0
+#     whatever it reports, and prints a human report on stderr, kept out of the
+#     way here;
+#   - if so, `ai-jail <args> --init <harness>` saves the project's profile with
+#     those grants, and the profile it names ("Config saved to <path>") is
+#     marked onboarding_complete = true. --no-save-config, which every launch
+#     passes, is left out of this one call: --init refuses it, measured on 3.7.1;
+#   - status is read again, and any blocker left refuses the launch, printing
+#     the blocker's code and message as ai-jail gave them.
+#
+# A project already onboarded is not written again. Two agents starting at once
+# in a fresh project take one lock, so the second reads the first's mark rather
+# than writing over it. The field is undocumented upstream, an accepted risk in
+# the SRS's Security section (#471): core/booted.test.sh fails on a release
+# where a profile marked onboarded still reports onboarding_required, and so
+# does this, naming both.
+jail_onboard() {
+  local harness="$1"; shift
+  local -a launch=("$@") init=()
+  local a
+  for a in "${launch[@]}"; do [ "$a" = --no-save-config ] || init+=("$a"); done
+  local lock="${JAIL_ONBOARD_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/jail-onboard-$(id -u).lock}"
+  (
+    flock 9
+    refuse() { echo "$harness: refused: $*" >&2; exit 1; }
+    status() {
+      local out err
+      err="$(mktemp)"
+      out="$(ai-jail "${launch[@]}" status --json -- "$harness" 2>"$err")" \
+        || { a="$(tail -n 1 "$err")"; rm -f "$err"; refuse "ai-jail could not report the project's status, so nothing was launched. ai-jail said: $a"; }
+      rm -f "$err"
+      jq -e '.blockers | type == "array"' <<<"$out" >/dev/null 2>&1 \
+        || refuse "ai-jail's status --json has no blockers list, so whether the project is onboarded cannot be told. It printed: $(head -c 300 <<<"$out")"
+      printf '%s' "$out"
+    }
+    codes() { jq -r '.blockers[].code' <<<"$1"; }
+    st="$(status)" || exit 1
+    if codes "$st" | grep -qx onboarding_required; then
+      out="$(ai-jail "${init[@]}" --init "$harness" 2>&1)" \
+        || refuse "the project's ai-jail profile could not be saved, so the access checklist would open. ai-jail said: $(tail -n 1 <<<"$out")"
+      profile="$(sed -n 's/^.*Config saved to //p' <<<"$out" | tail -n 1)"
+      [ -f "$profile" ] || refuse "ai-jail --init named no profile it saved (it said: $(tail -n 1 <<<"$out")), so the project cannot be marked onboarded."
+      # Only the top-level key, before the first table.
+      tmp="$(mktemp "$profile.XXXXXX")"
+      awk 'BEGIN { done = 0 } /^\[/ { table = 1 }
+           !table && /^onboarding_complete[[:space:]]*=/ { print "onboarding_complete = true"; done = 1; next }
+           { print } END { exit !done }' "$profile" > "$tmp" \
+        || { rm -f "$tmp"; refuse "$profile has no top-level onboarding_complete field, so the project cannot be marked onboarded: an ai-jail release has changed it."; }
+      chmod --reference="$profile" "$tmp" 2>/dev/null || true
+      mv -f "$tmp" "$profile"
+      echo "$harness: ai-jail had not onboarded this project; its profile was saved with the grants the wrapper passes and marked onboarded: $profile" >&2
+      st="$(status)" || exit 1
+      if codes "$st" | grep -qx onboarding_required; then
+        refuse "the profile marked onboarding_complete = true still reports onboarding_required, so ai-jail no longer reads that field: $profile"
+      fi
+    fi
+    left="$(jq -r '[.blockers[] | select(.code != "none") | "\(.code): \(.message)"] | join("; ")' <<<"$st")"
+    [ -z "$left" ] || refuse "ai-jail reports what keeps the agent from starting, so it was not launched: $left"
+  ) 9>"$lock"
+}
