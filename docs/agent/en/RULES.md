@@ -228,7 +228,7 @@ person debugging it at three in the morning finds out why it stopped.
 - **One epic per theme, decomposed into stories in the SRS.** The epic is named there and each
   story it breaks into is listed under it. This is what stops a story from being written for a
   change nobody could place, and a release from being assembled out of changes nobody agreed on.
-- **The order is charter, SRS, epic, story with its scenarios, task, code — and every link is a
+- **The order is charter, SRS, conventions, epic, story with its scenarios, task, code — and every link is a
   gate.** Each is agreed with the user before the next is written. The gates are cheap and every
   one is load-bearing: a design settled after the code exists is a justification, and scenarios
   written after the implementation describe what was built rather than what was wanted. The whole
