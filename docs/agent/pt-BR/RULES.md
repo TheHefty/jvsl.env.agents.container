@@ -38,10 +38,12 @@ link relativo só pode estar certo num dos dois.
 - **`claude` roda em sandbox por padrão.** O wrapper no PATH reexecuta a CLI dentro do `ai-jail`;
   `/usr/bin/claude` continua alcançável por caminho absoluto quando você deliberadamente quer sem
   jaula.
-- **O `.ai-jail` de um projeto pode apertar o sandbox, nunca alargar.** Opt-ins de capacidade são
-  recusados a partir de configuração de projeto por desenho, para que clonar um repositório não
-  possa conceder nada a si mesmo. Qualquer coisa que alargue o mapa é decidida na imagem, que é o
-  lado do operador dessa linha.
+- **O `.ai-jail` de um projeto pode restringir o sandbox, nunca ampliá-lo.** Ao migrar
+  com permissão de escrita, o ai-jail 3 move o arquivo antigo para fora do repositório,
+  para o armazenamento de políticas em `$XDG_CONFIG_HOME/ai-jail` (normalmente
+  `~/.config/ai-jail`). Ele mantém as restrições e descarta os pedidos de acesso.
+  Se o arquivo era rastreado, sua remoção aparece em `git status`. As concessões que
+  ampliam o sandbox vêm do operador.
 - **Trate um alargamento como decisão, não como contorno.** Se uma tarefa precisa de uma concessão,
   diga qual concessão e por quê, na mudança que a introduz.
 
