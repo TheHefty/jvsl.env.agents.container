@@ -448,4 +448,19 @@ for agent in claude codex opencode; do
         "$(cat "$work/status")" "$(printf '%s\nstatus\n--json\n--\n%s' "$flags" "$agent")"
 done
 
+# Keep the legacy file in place between calls to exercise the persisted notice.
+legacy="$work/legacy-project"
+mkdir "$legacy"
+printf 'no_gpu=true\n' > "$legacy/.ai-jail"
+migration_notice() (
+    cd "$legacy"
+    argv codex HOME="$fakehome" XDG_CONFIG_HOME="$work/config" XDG_STATE_HOME="$work/state" \
+        > /dev/null 2>"$work/migration-notice"
+    cat "$work/migration-notice"
+)
+first="$(migration_notice)"
+check "the first launch names the policy store and git status" \
+    "$(printf '%s\n' "$first" | count "$work/config/ai-jail") $(printf '%s\n' "$first" | count 'git status')" "1 1"
+check "the next launch in the same project has no move notice" "$(migration_notice)" ""
+
 exit "$failures"

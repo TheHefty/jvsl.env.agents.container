@@ -237,8 +237,9 @@ gets, and each later block appends a map with its reason beside it:
 that the list is a literal prefix of each agent's argv, so the agents cannot drift apart.
 
 **Relaxations are named, and only the image can make them.** `--network` and `--agent-state` weaken
-ai-jail's baseline. A project's `.ai-jail` cannot set them, because ai-jail refuses them from
-project config (`core/bin/jail-common.sh:18-35`). `--no-display` and `--no-docker` restate defaults
+ai-jail's baseline. In the 2.x version studied here, ai-jail refused those requests from
+a project's `.ai-jail`. In 3.x, migration to the external policy store keeps the legacy
+file's restrictions and drops its access requests (see `docs/agent/en/RULES.md`). `--no-display` and `--no-docker` restate defaults
 on purpose, because "an upstream default is not a contract" (`:40-63`).
 
 **The real jail is exercised where it can be.** `core/booted.test.sh:407-508` does four things:
