@@ -407,7 +407,7 @@ fi
 # --- the agent sandboxes actually open and discover their skills ------------
 #
 # **The image can build, boot and pass every check above while an agent cannot
-# start.** On 2026-10-06 the ai-jail pin moved from v1.20.1 to v2.6.4 with every
+# start.** On 2026-10-06 the ai-jail pin changed with every
 # flag the wrappers pass verified to still exist — and the jail died before the
 # CLI opened. v2.5.0 had turned on dev-toolchain cache persistence by default; it
 # reads CARGO_HOME (/usr/local/cargo) and binds $CARGO_HOME/registry and /git
