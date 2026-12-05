@@ -74,6 +74,7 @@ run() {
         AI_MEMORY_MARKER="$1" \
         AI_MEMORY_DATA_DIR="$work/data" \
         AI_MEMORY_BACKUP_DIR="$work/backups" \
+        AI_MEMORY_REFUSAL="$work/refused" \
         AI_MEMORY_TEST_CALLS="$calls" \
         AI_MEMORY_TEST_PARK="$park" \
         AI_MEMORY_TEST_SERVE_RC="${2:-0}" \
@@ -128,5 +129,16 @@ check "and no server is started for it" \
 run "$work/.ai-memory.toml" 0 > /dev/null
 check "the server is served over loopback HTTP on the agreed port" \
     "$({ grep -c -- '--transport http --bind 127.0.0.1:49374' "$calls" || true; })" "1"
+
+# A store whose backup the boot hook could not make or verify (task j1v.1.1) is
+# not served: a newer server would migrate it with nothing to go back to. The
+# hook leaves its reason in the refusal file; the service says it and parks.
+printf 'the store /config/ai-memory was not backed up to /config/ai-memory-backups/x.tar.gz: No space left on device\n' > "$work/refused"
+rc="$(run "$work/.ai-memory.toml" 0)"
+check "a store the boot hook could not back up parks the service" "$(parked) $rc" "yes 0"
+check "  and starts no server on it" "$([ -e "$calls" ] && wc -l < "$calls" | tr -d ' ' || echo 0)" "0"
+check "  saying the store, the path and the reason" \
+    "$(grep -c '/config/ai-memory was not backed up to /config/ai-memory-backups/x.tar.gz: No space left on device' "$work/out")" "1"
+rm -f "$work/refused"
 
 exit "$failures"
