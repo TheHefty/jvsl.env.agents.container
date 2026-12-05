@@ -15,11 +15,9 @@
 # not on PATH: it is not a command, and /usr/local/lib is where the image puts
 # it.
 #
-# Two of the flags below relax ai-jail's baseline, and neither can be moved into
-# a project's .ai-jail: ai-jail refuses both from project config ("ignored
-# because it weakens the baseline sandbox"), so that cloning a repo can never
-# widen the sandbox it runs under. Which leaves the image — the operator's side
-# of that line — as the only place they can be decided:
+# Network and agent-state are grants from the image. The ai-jail 3.0.0
+# migration imports restrictions from a repository's legacy .ai-jail into
+# the external project policy and drops access requests from that file.
 #
 #   --network      ai-jail otherwise passes --unshare-net, i.e. a network
 #                  namespace holding nothing but lo. No agent here can reach its
@@ -34,9 +32,10 @@
 #                  mapped rw, which does let an agent edit its own settings —
 #                  accepted, because the alternative is an unusable wrapper.
 #
-# --no-save-config is not a relaxation but the opposite: without it ai-jail
-# writes the two flags above into the project's .ai-jail, then refuses to honour
-# what it just wrote, and warns about it on every single run.
+# --no-save-config keeps an ordinary launch from rewriting trusted policy.
+# The 3.0.0 and 3.0.1 release notes distinguish read-only status from writable
+# migration. The onboarding spike on 3.7.1 showed that --init requires this
+# flag to be omitted, so jail_onboard omits it only for that call.
 #   --no-display, --no-docker
 #                  **Passed explicitly because an upstream default is not a
 #                  contract.** Both are ai-jail's defaults today, so these change
@@ -292,16 +291,9 @@ fi
 #
 # rw and not ro, because connecting to a unix socket needs write permission.
 #
-# This cannot live in a project's .ai-jail, and for a different reason than the
-# two flags at the top of this file: not that it weakens the baseline, but that
-# /config/.docker is outside the project directory, so ai-jail drops it as an
-# outside map and says so — `project .ai-jail map /config/.docker outside
-# project ignored (use --rw-map/--ro-map or global config)`. Verified against
-# v1.20.1; section 7 of core/Dockerfile.frag now pins v2.6.4, and the six flags
-# this file passes were checked against that binary rather than its release
-# notes. The behaviour above was not re-observed. Which leaves the
-# image, the same as --network and --agent-state, or the operator's own
-# ~/.ai-jail.
+# The 3.0.0 migration drops outside maps requested by a legacy repository
+# .ai-jail. This map is supplied by the image, alongside network and agent
+# state, so the project cannot grant it to itself.
 #
 # Not --docker, which exists and would be the obvious reach. That flag mounts
 # the *host* socket and upstream describes it as effectively host-root; this
@@ -356,7 +348,7 @@ fi
 # that file is usually for — which is a widening this does not make. Read-only
 # because a default the agent could edit is a default for nobody.
 #
-# Only when the source exists: ai-jail v2.6.4 skips a missing source with a
+# Only when the source exists: ai-jail skips a missing source with a
 # warning, but every other stack's image has no such file and should not print
 # one on every start.
 GRADLE_DEFAULTS="${GRADLE_DEFAULTS:-/etc/jvsl/gradle.properties}"

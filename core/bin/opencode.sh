@@ -6,7 +6,7 @@
 # -g opencode-ai` writes; that absolute path stays reachable as the deliberate
 # escape hatch for a human who wants the CLI unjailed.
 #
-# Adding it widened nothing. ai-jail 2.6.4 carries `opencode` as a known preset,
+# Adding it widened nothing. ai-jail carries `opencode` as a known preset,
 # and --agent-state already maps ~/.config/opencode and ~/.local/share/opencode,
 # which core/cont-init/45-agent-state-dirs.sh creates at boot so there is
 # something there to map.
