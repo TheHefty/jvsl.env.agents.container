@@ -267,7 +267,7 @@ RUN curl -fL --no-progress-meter --proto '=https' --tlsv1.2 --retry 5 --retry-al
 # under ~/.local/share/ai-jail/cache/ — on the /config volume, so the cache
 # survives rebuilds. /usr is read-only inside the jail, so bwrap cannot create
 # a missing mount point there, and the jail died before `claude` opened. Found
-# by the operator on 2026-10-06, the day the pin moved to v2.6.4, after every
+# by the operator on 2026-10-06, after the old pin changed, after every
 # flag the wrappers pass had been checked and nothing had been run.
 #
 # **A widening, decided rather than inherited.** The operator chose to use the
@@ -529,7 +529,7 @@ RUN npm install -g @openai/codex
 # 6.0.1 The OpenCode CLI, the third agent, sandboxed by the same wrapper
 # machinery (story opencode-is-installed-and-runs-sandboxed-keeping-its-login).
 # Unpinned for the same reason as the two above, decided by the operator on
-# 2026-10-30. ai-jail 2.6.4 carries an `opencode` preset, and --agent-state maps
+# 2026-10-30. ai-jail carries an `opencode` preset, and --agent-state maps
 # ~/.config/opencode and ~/.local/share/opencode, so nothing about the sandbox
 # was widened. Its login and sessions live under ~/.local/share/opencode, on
 # the persistent volume; core/cont-init/45-agent-state-dirs.sh creates both
@@ -574,7 +574,7 @@ ENV CLAUDE_CONFIG_DIR=/config/.claude
 # installs needs it, which the other six did not satisfy — see the epic
 # the-image-stops-being-code-servers in the tracker.
 
-# 7. Installs ai-jail (akitaonrails/ai-jail), which reads the project's .ai-jail
+# 7. Installs ai-jail (akitaonrails/ai-jail), which keeps trusted project policy outside the checkout
 #
 # Pinned to a release, where this step used to fetch `releases/latest`. ai-jail
 # ships security-default migrations in ordinary minor releases — v1.18.0
