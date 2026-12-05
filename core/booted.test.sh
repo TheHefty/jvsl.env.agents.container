@@ -556,6 +556,63 @@ else
     echo "booted.test: SKIPPED the check-gherkin-steps run, not passed: $IMAGE has no 35-editor-extensions (the stand-in carries no core packages)"
 fi
 
+# **A store written by ai-memory 2.0.1 is backed up before 3.7.2 serves it**
+# (story the-image-runs-ai-memory-3-7-2-and-a-store-is-backed-up-before-any-
+# migration-touches-it, task j1v.1.1). The real 2.0.1, fetched by its pinned
+# digest, writes a store in a container of its own; the next boot is 3.7.2's
+# first sight of it. The boot hook has to archive it and read it back before the
+# server starts — s6 runs custom-cont-init.d before the services, and the log's
+# order is what shows it — and the boot after that must not archive it again.
+# The stand-in carries no ai-memory, so there it is skipped, saying so.
+MEMORY="$NAME-memory"
+if docker run --rm --entrypoint sh "$IMAGE" -c 'command -v ai-memory >/dev/null'; then
+    old_tgz="$WORK/ai-memory-2.0.1.tar.gz"
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 15 \
+        https://github.com/akitaonrails/ai-memory/releases/download/v2.0.1/ai-memory-linux-x86_64.tar.gz -o "$old_tgz" \
+        || fail "could not fetch ai-memory 2.0.1 to write the store the backup is checked against"
+    echo "3fe40014a43f635f487d453c31ab1d1d2827451f7d1c2c2b685def617f48275c  $old_tgz" | sha256sum -c - >/dev/null \
+        || fail "ai-memory 2.0.1's tarball does not match its pinned digest"
+    mkdir -p "$WORK/old" && tar -xzf "$old_tgz" -C "$WORK/old" ./ai-memory
+    docker run -d --name "$MEMORY" --security-opt seccomp=unconfined -e PUID=1000 -e PGID=1000 -e PASSWORD= "$IMAGE" >/dev/null \
+        || fail "the container for the ai-memory backup check would not start"
+    trap 'docker rm -f "$MEMORY" >/dev/null 2>&1 || true; cleanup' EXIT
+    wait_for_boot 1 "$MEMORY"
+    docker cp "$WORK/old/ai-memory" "$MEMORY:/tmp/ai-memory-2.0.1" >/dev/null
+    docker exec -u "$USER_NAME" -e HOME=/config "$MEMORY" sh -c '
+        set -e
+        mkdir -p /config/workspace && touch /config/workspace/.ai-memory.toml
+        /tmp/ai-memory-2.0.1 --data-dir /config/ai-memory init >/dev/null 2>&1' \
+        || fail "ai-memory 2.0.1 could not write a store to check the backup against"
+    docker restart "$MEMORY" >/dev/null || fail "the ai-memory container would not restart"
+    wait_for_boot 2 "$MEMORY"
+    archive="$(docker exec "$MEMORY" sh -c 'ls /config/ai-memory-backups/unstamped-to-*.tar.gz 2>/dev/null')" \
+        || { logs "$MEMORY" | grep -i 'ai-memory' | tail -10 >&2; fail "3.7.2 started on a store 2.0.1 wrote, and no archive of it is in /config/ai-memory-backups; the hook's lines are above"; }
+    docker exec "$MEMORY" tar -tzf "$archive" | grep -qx 'config.toml' \
+        || fail "the archive $archive does not hold the store's config.toml"
+    stamp="$(docker exec "$MEMORY" cat /config/ai-memory/.jvsl-ai-memory-version)"
+    want="$(docker exec "$MEMORY" ai-memory --version | awk '{print $2}')"
+    [ "$stamp" = "$want" ] || fail "the store is stamped '$stamp', not the binary's $want"
+    for _ in $(seq 1 30); do
+        docker exec -u "$USER_NAME" -e HOME=/config "$MEMORY" ai-memory healthcheck >/dev/null 2>&1 && break
+        sleep 2
+    done
+    docker exec -u "$USER_NAME" -e HOME=/config "$MEMORY" ai-memory healthcheck >/dev/null 2>&1 \
+        || { logs "$MEMORY" | tail -20 >&2; fail "ai-memory $want did not serve the store after backing it up; the log is above"; }
+    order="$(logs "$MEMORY" | grep -n -E '40-ai-memory: backed up|ai-memory starting' | head -2)"
+    case "$order" in
+        *'40-ai-memory: backed up'*$'\n'*'ai-memory starting'*) ;;
+        *) fail "the archive was not logged before the server started (s6 must run the boot hook first): $order" ;;
+    esac
+    docker restart "$MEMORY" >/dev/null || fail "the ai-memory container would not restart a second time"
+    wait_for_boot 3 "$MEMORY"
+    count="$(docker exec "$MEMORY" sh -c 'ls /config/ai-memory-backups/*.tar.gz | wc -l')"
+    [ "$count" = 1 ] || fail "a store already stamped at $want was archived again: $count archives"
+    echo "booted.test: a store ai-memory 2.0.1 wrote is archived and read back before $want serves it, and not again on the next boot"
+    docker rm -f "$MEMORY" >/dev/null 2>&1 || true
+else
+    echo "booted.test: SKIPPED the ai-memory backup check, not passed: $IMAGE has no ai-memory (the stand-in carries none)"
+fi
+
 echo "booted.test: after init, $USER_NAME has a usable login shell ($shell) and it runs; a \
 root-owned $damaged is repaired on the next boot and reported by name; the boot after that \
 changes nothing; with /config shadowed by a tmpfs all agent state directories still exist and \

@@ -655,9 +655,18 @@ RUN rm -f /opt/jvsl/plugins/agent-container/bin/*.test.sh /opt/jvsl/plugins/agen
 # the two things this image needs are installed. /usr/local/share/ai-memory is
 # not an arbitrary choice — it is where `install-hooks` looks for those sources
 # by default.
+#
+# v3.7.2 (task j1v.1.1); the tarball's layout is 2.0.1's, so the install lines
+# are unchanged. A version may migrate the store on its first start, and an
+# older binary then writes into the migrated store without understanding it, so
+# the boot hook (core/cont-init/40-ai-memory.sh) archives the store with tar
+# before a version it has not stamped serves it. `ai-memory backup` cannot be
+# that archive: measured on 2.0.1 and 3.7.2, it asks the running server, and the
+# server starting is the migration. Undone by putting the older image back and
+# extracting the archive over an emptied store.
 RUN curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 15 \
-    https://github.com/akitaonrails/ai-memory/releases/download/v2.0.1/ai-memory-linux-x86_64.tar.gz -o /tmp/ai-memory.tar.gz \
-    && echo "3fe40014a43f635f487d453c31ab1d1d2827451f7d1c2c2b685def617f48275c  /tmp/ai-memory.tar.gz" | sha256sum -c - \
+    https://github.com/akitaonrails/ai-memory/releases/download/v3.7.2/ai-memory-linux-x86_64.tar.gz -o /tmp/ai-memory.tar.gz \
+    && echo "9949a2e5819e43b8adc7a553c9519d43d15319072e6243ad32448ccd904649d8  /tmp/ai-memory.tar.gz" | sha256sum -c - \
     && mkdir -p /tmp/ai-memory-unpack /usr/local/share/ai-memory \
     && tar -xzf /tmp/ai-memory.tar.gz -C /tmp/ai-memory-unpack \
     && install -m 0755 /tmp/ai-memory-unpack/ai-memory /usr/local/bin/ai-memory \
@@ -671,10 +680,10 @@ RUN curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 15
 # terminal all agree on one location without repeating the flag.
 ENV AI_MEMORY_DATA_DIR=/config/ai-memory
 
-# 2.0 migrates the wiki to the Open Knowledge Format on its first start, and it
-# archives the whole data directory first — the migration is gated on writing
-# that archive and reading it back, and the server refuses to start if it
-# cannot. Upstream sends it to $HOME unless it detects a container through
+# Where the boot hook's archives go, one full copy of the store per version
+# change, each named <from>-to-<to>-<date>.tar.gz (task j1v.1.1). 2.0 also wrote
+# its own archive here before migrating the wiki to the Open Knowledge Format,
+# gated on writing it and reading it back. Upstream sends that to $HOME unless it detects a container through
 # /.dockerenv or /run/.containerenv; this image has neither, so the default
 # would be taken by accident. It also must not sit inside $AI_MEMORY_DATA_DIR,
 # which upstream rejects — hence a sibling rather than a child.
