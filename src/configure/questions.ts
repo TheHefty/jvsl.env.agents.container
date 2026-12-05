@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { newProjectId } from '../build/devcontainer.ts'
+import type { GithubApp } from './github-app.ts'
 
 /**
  * The questions the editor asks, as functions over a stacks directory and a
@@ -49,6 +50,11 @@ export interface Answers {
   beads?: boolean
   /** The developer's shared journal repository; never a project manifest key. */
   journalRepository?: string
+  /**
+   * The GitHub App the agent acts as (task d9f.1.1). Absent means no, or not
+   * asked, and the manifest keeps whatever App it already named.
+   */
+  githubApp?: GithubApp
 }
 
 /**
@@ -171,7 +177,7 @@ export function nextManifest(
   answers: Answers,
   knownStacks: readonly string[],
 ): Record<string, unknown> {
-  const owned = new Set<string>([...knownStacks, 'limits', 'beads'])
+  const owned = new Set<string>([...knownStacks, 'limits', 'beads', 'githubApp'])
   const next: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(current)) {
     if (!owned.has(key)) next[key] = value
@@ -186,6 +192,15 @@ export function nextManifest(
   // **Kept when not asked** (story d27.1): a skipped question loses nothing.
   const beads = answers.beads ?? current['beads'] === true
   if (beads) next.beads = true
+  // Last, where a yes first writes it, so a rerun that keeps it does not move
+  // it: a no leaves the manifest byte for byte as it was (task d9f.1.1). The
+  // path and the two IDs, never the key.
+  if (answers.githubApp !== undefined) {
+    const { appId, installationId, keyPath } = answers.githubApp
+    next.githubApp = { appId, installationId, keyPath }
+  } else if (current['githubApp'] !== undefined) {
+    next.githubApp = current['githubApp']
+  }
   return next
 }
 
