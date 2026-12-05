@@ -543,7 +543,7 @@ RUN npm install -g opencode-ai
 # `agy install`, which edits shell profiles, is not run. Unpinned like the three
 # above; the hash is what fails the build on a replaced asset. The script is
 # copied in, run and removed in one step, so neither it nor the 300 MB archive
-# stays in a layer. Its wrapper and login are task 6ol.1.3's.
+# stays in a layer. Section 7 installs the sandbox wrapper ahead of it on PATH.
 COPY core/build/fetch-agy.sh /tmp/fetch-agy.sh
 RUN bash /tmp/fetch-agy.sh "$(dpkg --print-architecture)" /usr/bin/agy \
     && rm /tmp/fetch-agy.sh
@@ -649,7 +649,8 @@ RUN chmod +x /usr/local/bin/check-conventions
 COPY core/bin/claude.sh /usr/local/bin/claude
 COPY core/bin/codex.sh /usr/local/bin/codex
 COPY core/bin/opencode.sh /usr/local/bin/opencode
-RUN chmod +x /usr/local/bin/claude /usr/local/bin/codex /usr/local/bin/opencode
+COPY core/bin/agy.sh /usr/local/bin/agy
+RUN chmod +x /usr/local/bin/claude /usr/local/bin/codex /usr/local/bin/opencode /usr/local/bin/agy
 
 # The plugin the claude wrapper loads with --plugin-dir: the ceremonies of a
 # working day with the agent, each added by its own story, and needs-tracker,

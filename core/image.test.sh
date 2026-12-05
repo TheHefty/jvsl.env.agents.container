@@ -558,6 +558,10 @@ core/Dockerfile.frag installs opencode-ai with npm and copies core/bin/opencode.
 # from-google-s-manifest-and-runs-sandboxed-keeping-its-login, task 6ol.1.2):
 # /usr/bin/agy runs and reports a version. core/build/fetch-agy.sh installs it
 # at build time, checking the archive's sha512 against the manifest's.
+docker run --rm --network none --entrypoint /bin/bash "$IMAGE" -ec '
+    test "$(command -v agy)" = /usr/local/bin/agy
+    test -x /usr/local/bin/agy
+' || fail "the agy wrapper does not take precedence over the raw executable in $IMAGE"
 agy_version="$(docker run --rm --network none --entrypoint /bin/bash "$IMAGE" -c \
     'HOME=/tmp timeout 60 /usr/bin/agy --version 2>/dev/null' || true)"
 [[ "$agy_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || fail "/usr/bin/agy in $IMAGE does not run or report a version \
