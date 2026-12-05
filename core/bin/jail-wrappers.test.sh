@@ -463,4 +463,40 @@ check "the first launch names the policy store and git status" \
     "$(printf '%s\n' "$first" | count "$work/config/ai-jail") $(printf '%s\n' "$first" | count 'git status')" "1 1"
 check "the next launch in the same project has no move notice" "$(migration_notice)" ""
 
+# Antigravity uses the native harness in ai-jail 3.7.1. Both state roots must
+# already exist, and the sibling of the second one must stay out of the jail.
+agy_home="$work/agy-home"
+mkdir -p "$agy_home/.gemini" "$agy_home/.config/antigravity" "$agy_home/project"
+agy_argv() (
+    cd "$agy_home/project"
+    argv agy HOME="$agy_home" > "$work/agy-argv" 2>"$work/agy-notice"
+)
+if agy_argv; then
+    first_notice="$(cat "$work/agy-notice")"
+    check "agy onboards its native executable" "$(tail -1 "$work/status")" "/usr/bin/agy"
+    check "agy launches the native executable in ai-jail" "$(tail -1 "$work/agy-argv")" "/usr/bin/agy"
+    check "agy disables auto-updates inside the jail" \
+        "$(count '^AGY_CLI_DISABLE_AUTO_UPDATE=true$' < "$work/agy-argv")" "1"
+    check "agy maps only its own directory under .config" \
+        "$(count "^$agy_home/.config/antigravity$" < "$work/agy-argv") $(count "^$agy_home/.config$" < "$work/agy-argv")" "1 0"
+    check "agy shows the first-run account guidance" \
+        "$(printf '%s\n' "$first_notice" | count 'Google account used only for agy')" "1"
+    agy_argv
+    check "agy does not repeat the account guidance" "$(cat "$work/agy-notice")" ""
+    # A provisioned client with a login needs no first-run guidance.
+    rmdir "$agy_home/.config/antigravity/.account-hint-shown"
+    mkdir "$agy_home/.gemini/antigravity-cli"
+    printf '%s\n' 'fixture token' > "$agy_home/.gemini/antigravity-cli/antigravity-oauth-token"
+    agy_argv
+    check "agy skips the account guidance when already signed in" "$(cat "$work/agy-notice")" ""
+    for dir in / "$agy_home" "$work"; do
+        rc=0
+        (cd "$dir"; argv agy HOME="$agy_home") > "$work/agy-refusal" 2>&1 || rc=$?
+        check "agy refuses $dir before launching" \
+            "$rc $(count 'jail-common: refused' < "$work/agy-refusal")" "1 1"
+    done
+else
+    check "agy wrapper starts from a project" "$(cat "$work/agy-notice")" "success"
+fi
+
 exit "$failures"

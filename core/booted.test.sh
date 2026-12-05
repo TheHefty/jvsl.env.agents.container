@@ -478,6 +478,28 @@ if not os.path.lexists(path):
         || fail "ai-jail did not migrate the legacy policy out of the checkout"
     JAIL_PROJECT="$original_jail_project"
 
+    if docker exec "$NAME" test -x /usr/local/bin/agy; then
+        agy_run() { docker exec -u "$USER_NAME" -e HOME=/config -w "$JAIL_PROJECT" "$NAME" timeout 60 agy "$@"; }
+        agy_out="$(agy_run agents 2>&1)" || fail "agy failed inside the jail: $agy_out"
+        [[ "$agy_out" == *"Jail Active:"* && "$agy_out" == *"Google account used only for agy"* ]] \
+            || fail "agy did not start in the jail with the first-run account guidance: $agy_out"
+        agy_state=/config/.gemini/antigravity-cli
+        agy_id="$(docker exec -u "$USER_NAME" "$NAME" cat "$agy_state/installation_id")" \
+            || fail "agy did not keep its installation ID in the persistent home"
+        [ -n "$agy_id" ] || fail "agy wrote an empty installation ID"
+        agy_out="$(agy_run agents 2>&1)" || fail "agy failed on its second run: $agy_out"
+        [[ "$agy_out" != *"Google account used only for agy"* ]] \
+            || fail "agy repeated its account guidance"
+        [ "$(docker exec -u "$USER_NAME" "$NAME" cat "$agy_state/installation_id")" = "$agy_id" ] \
+            || fail "agy lost its installation ID between jailed runs"
+        docker exec -u "$USER_NAME" "$NAME" bash -ec '
+            grep -qF "Auto-update disabled via environment variable AGY_CLI_DISABLE_AUTO_UPDATE" "$1"/log/*.log
+            if grep -qF "Spawned background update process" "$1"/log/*.log; then exit 1; fi
+            grep -qF "Using file-based secret storage at /config/.config/antigravity/plugin-secrets.json" "$1"/log/*.log
+        ' _ "$agy_state" || fail "agy attempted a background update or did not use its mapped config directory"
+        echo "booted.test: agy starts in the jail, preserves its state and disables automatic updates"
+    fi
+
     # **An agent started from / is refused before the jail opens** (debt 7j3).
     # From /, ai-jail's project bind would cover the jail's fresh /proc, /dev
     # and /tmp with the container's own. The refusal comes from jail-common,
