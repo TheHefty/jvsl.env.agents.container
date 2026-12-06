@@ -57,6 +57,7 @@ docs/DEBTS/**
 docs/PLANNING/**
 docs/SRS/**
 docs/study/**
+docs/screenshots/**
 docs/**/*.test.sh
 src/**
 tools/**
