@@ -178,7 +178,7 @@ else
   echo "jail-common: the editor's measures folder $MEASURES_DIR does not exist yet, so it is not mapped; svc-measures creates it on its first pass, and the agent sees the measures from the next session." >&2
 fi
 
-# Codex and OpenCode discover shared skills from ~/.agents/skills. The image
+# Codex, OpenCode and Antigravity discover shared skills from ~/.agents/skills. The image
 # owns this directory: 45-agent-state-dirs.sh creates its parent and
 # 46-agent-skills.sh populates it before any wrapper starts. --map is
 # read-only; passing it unconditionally makes a missing boot setup fail loudly

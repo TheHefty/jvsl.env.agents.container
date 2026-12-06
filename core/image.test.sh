@@ -365,6 +365,17 @@ for skill in planning review retro refine project-report study split-markdown co
         || fail "OpenCode does not list $skill from the image's ~/.agents/skills root; output: $agent_skills"
 done
 
+# The image test has no network. A local model fixture checks the actual
+# request, and ACP exposes the skills without signing into a Google account.
+agy_probe="$(cd "$(dirname "${BASH_SOURCE[0]}")/../scripts" && pwd)/agy-discovery.py"
+docker run --rm -i --network none --entrypoint /bin/bash "$IMAGE" -ec '
+    /custom-cont-init.d/45-agent-state-dirs.sh
+    /custom-cont-init.d/46-agent-skills.sh
+    cd /tmp
+    exec s6-setuidgid abc env HOME=/config XDG_CONFIG_HOME=/config/.config \
+        python3 - /usr/bin/agy --context
+' < "$agy_probe" || fail "agy did not discover the image skills or the project rules"
+
 # TZ has an effect only if the zone files are here: glibc falls back to UTC
 # with no error otherwise, and /usr/share/zoneinfo is owned by no package in
 # this image (measured 2026-10-28), so a change of base could take it away
@@ -522,7 +533,7 @@ docker run --rm --network none --entrypoint /bin/bash "$IMAGE" -c 'test -x /cust
 docker run --rm --network none --entrypoint /bin/bash "$IMAGE" -c 'test -x /custom-cont-init.d/36-editor-settings.sh' \
     || fail "$IMAGE does not install core/cont-init/36-editor-settings.sh, so a stack's editor settings would never reach an editor that already exists (debt rjj)"
 docker run --rm --network none --entrypoint /bin/bash "$IMAGE" -c 'test -x /custom-cont-init.d/46-agent-skills.sh' \
-    || fail "$IMAGE does not install 46-agent-skills.sh, so Codex and OpenCode would start without the ceremonies"
+    || fail "$IMAGE does not install 46-agent-skills.sh, so Codex, OpenCode and Antigravity would start without the ceremonies"
 
 # **The docker client is there, with its plugins** (issue #169, debt
 # the-image-has-a-docker-daemon-and-no-cli). The nested daemon answered on
