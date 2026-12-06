@@ -69,7 +69,9 @@ an entry is never sent where anyone can read it.
 - **The three agent CLIs:** no equivalent setting was found for them, and none is set. Their
   behaviour is their own.
 - **ai-memory:** runs on loopback inside the container; its port is never published and nested
-  containers cannot reach it. From ai-memory 3, it answers only a client holding its token. Nothing is sent by it except to the loopback MCP clients.
+  containers cannot reach it. The boot hook requires a bearer token for every opted-in store,
+  including stores created before ai-memory 3. The hooks and Claude bridge read it from their
+  credential files, and Codex reads it from its environment. Responses stay on loopback.
 - **The extension itself:** no telemetry, as stated above.
 
 ## The extension's own processing
