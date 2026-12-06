@@ -87,7 +87,10 @@ wait_for_boot() {
 # container configuration does not pass this option, so on such a host the
 # agent's sandbox may not open at all — recorded in
 # the debt `the-sandbox-under-apparmor` in the tracker rather than decided here.
+printf '%s\n' 'github-app-key-fixture' > "$WORK/key.pem"
+chmod 0644 "$WORK/key.pem"
 docker run -d --name "$NAME" \
+    --mount "type=bind,source=$WORK/key.pem,target=/etc/jvsl/github-app/key.pem,readonly" \
     --cap-add=SYS_ADMIN \
     --security-opt seccomp=unconfined \
     --security-opt systempaths=unconfined \
@@ -98,6 +101,13 @@ docker run -d --name "$NAME" \
 a containerUser, this is how that looks: s6-overlay needs to start as root"
 
 wait_for_boot 1
+
+key=/etc/jvsl/github-app/key.pem
+[ "$(docker exec -u root "$NAME" cat "$key")" = github-app-key-fixture ] \
+    || fail "root could not read the GitHub App key fixture"
+if docker exec -u "$USER_NAME" "$NAME" test -r "$key"; then
+    fail "$USER_NAME can read the GitHub App key outside the jail"
+fi
 
 # --- the shell survived the boot --------------------------------------------
 
@@ -447,6 +457,9 @@ if docker exec "$NAME" sh -c 'command -v ai-jail >/dev/null && command -v claude
         set -euo pipefail
         source /usr/local/lib/jail-common.sh
         ai-jail "${JAIL_COMMON_ARGS[@]}" bash -c "$1"' _ "$1"; }
+
+    jail_run 'test ! -r /etc/jvsl/github-app/key.pem' \
+        || fail "could not establish that the GitHub App key is unreadable inside the jail"
 
     # **An agent started from / is refused before the jail opens** (debt 7j3).
     # From /, ai-jail's project bind would cover the jail's fresh /proc, /dev

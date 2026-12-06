@@ -371,7 +371,7 @@ test('the same host gives the same configuration, byte for byte, so opening agai
 // output for an input that reaches every branch — devices, Gradle, the timezone
 // — with the version pinned. Change the output and this fails until the
 // generation is raised and the new fingerprint recorded with it.
-const RECORDED = { generation: 4, sha256: '003e320a7132aa6af0ae39b83c3cae5f31cefb64be8cabf66d2e20b2d11150ab' }
+const RECORDED = { generation: 5, sha256: '102d5c9a397e82c9afcf8ed635426e6a516d446a1136126888616e841ca42d38' }
 
 test('the generator cannot change its output without raising the generation', () => {
   const everyBranch = buildConfiguration({
@@ -467,4 +467,14 @@ test('the configuration mounts the volume and names the image from the id', () =
   })
   assert.equal(c.image, 'app-3f9c2a1b-dev')
   assert.ok(c.mounts.includes('source=app-3f9c2a1b-code-server-data,target=/config,type=volume'), c.mounts.join('\n'))
+})
+
+test('binds only the configured GitHub App key, read-only', () => {
+  const keyPath = '/host/app key.pem'
+  const target = 'target=/etc/jvsl/github-app/key.pem'
+  assert.deepEqual(buildConfiguration(input).mounts.filter((mount) => mount.includes(target)), [])
+  assert.deepEqual(
+    buildConfiguration({ ...input, githubAppKeyPath: keyPath }).mounts.filter((mount) => mount.includes(target)),
+    [`source=${keyPath},${target},type=bind,readonly`],
+  )
 })

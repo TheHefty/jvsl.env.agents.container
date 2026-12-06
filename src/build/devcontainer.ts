@@ -36,7 +36,7 @@ export const GENERATED_BY = 'x-jvsl-generated'
  * The same on every open, so it moves the configuration's hash only when the
  * output really changed.
  */
-export const CONFIG_GENERATION = 4
+export const CONFIG_GENERATION = 5
 
 export interface Configuration {
   name: string
@@ -65,6 +65,7 @@ export interface BuildInput {
   gradleVersion?: string | null
   /** The manifest's id, from projectId: absent keeps the folder-named image and volume. */
   id?: string
+  githubAppKeyPath?: string
 }
 
 export interface ProjectNames {
@@ -196,6 +197,9 @@ export function buildConfiguration(input: BuildInput): Configuration {
     workspaceMount: `source=${projectRoot},target=/config/workspace,type=bind`,
     workspaceFolder: '/config/workspace',
     mounts: [
+      ...(input.githubAppKeyPath ? [
+        `source=${dockerPath(input.githubAppKeyPath)},target=/etc/jvsl/github-app/key.pem,type=bind,readonly`,
+      ] : []),
       `source=${names.volume},target=/config,type=volume`,
       `source=${homeDir}/.claude,target=/config/.claude,type=bind`,
       // **A tmpfs over `rules/` alone, and the mount is what makes the write
