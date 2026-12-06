@@ -26,6 +26,18 @@ fail() { echo "image.test: FAIL: $*" >&2; exit 1; }
 docker image inspect "$IMAGE" >/dev/null 2>&1 \
     || fail "no such image: $IMAGE (pass it as the first argument, or set CORE_TEST_IMAGE)"
 
+key_dir="$(docker run --rm --entrypoint stat "$IMAGE" -c '%u:%g %a' /etc/jvsl/github-app)"
+[ "$key_dir" = "0:0 700" ] || fail "GitHub App key directory must be root:root 0700, got $key_dir"
+
+# Drive the installed root longrun with the offline fixture and the image's
+# real abc group. No GitHub credentials or network are used.
+github_app_fixture="$(dirname "${BASH_SOURCE[0]}")/services/svc-github-app/run.test.sh"
+docker run --rm -i --network none --entrypoint /bin/bash "$IMAGE" -ec '
+    fixture=$(mktemp /etc/s6-overlay/s6-rc.d/svc-github-app/.run-test.XXXXXX)
+    cat > "$fixture"
+    GITHUB_APP_TEST_REAL_GROUP=1 bash "$fixture"
+' < "$github_app_fixture" || fail "the GitHub App service does not publish credentials readable by abc"
+
 # --- the label, from outside ---------------------------------------------
 
 metadata="$(docker image inspect "$IMAGE" \
@@ -365,6 +377,17 @@ for skill in planning review retro refine project-report study split-markdown co
         || fail "OpenCode does not list $skill from the image's ~/.agents/skills root; output: $agent_skills"
 done
 
+# The image test has no network. A local model fixture checks the actual
+# request, and ACP exposes the skills without signing into a Google account.
+agy_probe="$(cd "$(dirname "${BASH_SOURCE[0]}")/../scripts" && pwd)/agy-discovery.py"
+docker run --rm -i --network none --entrypoint /bin/bash "$IMAGE" -ec '
+    /custom-cont-init.d/45-agent-state-dirs.sh
+    /custom-cont-init.d/46-agent-skills.sh
+    cd /tmp
+    exec s6-setuidgid abc env HOME=/config XDG_CONFIG_HOME=/config/.config \
+        python3 - /usr/bin/agy --context
+' < "$agy_probe" || fail "agy did not discover the image skills or the project rules"
+
 # TZ has an effect only if the zone files are here: glibc falls back to UTC
 # with no error otherwise, and /usr/share/zoneinfo is owned by no package in
 # this image (measured 2026-10-28), so a change of base could take it away
@@ -522,7 +545,7 @@ docker run --rm --network none --entrypoint /bin/bash "$IMAGE" -c 'test -x /cust
 docker run --rm --network none --entrypoint /bin/bash "$IMAGE" -c 'test -x /custom-cont-init.d/36-editor-settings.sh' \
     || fail "$IMAGE does not install core/cont-init/36-editor-settings.sh, so a stack's editor settings would never reach an editor that already exists (debt rjj)"
 docker run --rm --network none --entrypoint /bin/bash "$IMAGE" -c 'test -x /custom-cont-init.d/46-agent-skills.sh' \
-    || fail "$IMAGE does not install 46-agent-skills.sh, so Codex and OpenCode would start without the ceremonies"
+    || fail "$IMAGE does not install 46-agent-skills.sh, so Codex, OpenCode and Antigravity would start without the ceremonies"
 
 # **The docker client is there, with its plugins** (issue #169, debt
 # the-image-has-a-docker-daemon-and-no-cli). The nested daemon answered on
@@ -553,6 +576,19 @@ docker run --rm --network none --entrypoint /bin/bash "$IMAGE" -c \
     '[ "$(command -v opencode)" = /usr/local/bin/opencode ] && /usr/bin/opencode --version >/dev/null' \
     || fail "opencode in $IMAGE is not the wrapper at /usr/local/bin/opencode, or /usr/bin/opencode does not run. \
 core/Dockerfile.frag installs opencode-ai with npm and copies core/bin/opencode.sh over it"
+
+# **agy is there, installed from Google's manifest** (story agy-is-installed-
+# from-google-s-manifest-and-runs-sandboxed-keeping-its-login, task 6ol.1.2):
+# /usr/bin/agy runs and reports a version. core/build/fetch-agy.sh installs it
+# at build time, checking the archive's sha512 against the manifest's.
+docker run --rm --network none --entrypoint /bin/bash "$IMAGE" -ec '
+    test "$(command -v agy)" = /usr/local/bin/agy
+    test -x /usr/local/bin/agy
+' || fail "the agy wrapper does not take precedence over the raw executable in $IMAGE"
+agy_version="$(docker run --rm --network none --entrypoint /bin/bash "$IMAGE" -c \
+    'HOME=/tmp timeout 60 /usr/bin/agy --version 2>/dev/null' || true)"
+[[ "$agy_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || fail "/usr/bin/agy in $IMAGE does not run or report a version \
+(got '$agy_version'): core/Dockerfile.frag installs it with core/build/fetch-agy.sh"
 
 # **ps runs, because Codex cannot start without it.** Codex records its
 # background server's process with `ps`, and on 2026-10-07 it stopped at start

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# custom-cont-init.d script: exposes the image's skills to Codex and OpenCode.
+# custom-cont-init.d script: exposes the image's skills to Codex, OpenCode and Antigravity.
 #
-# Claude loads the plugin directly with --plugin-dir. Codex and OpenCode both
-# discover ~/.agents/skills, so this is the one shared user root. Links point
+# Claude loads the plugin directly with --plugin-dir. Codex, OpenCode and
+# Antigravity discover ~/.agents/skills, so this is the one shared user root. Links point
 # into /opt/jvsl, the image's read-only source; no project is modified and no
 # second copy can drift from the plugin.
 set -euo pipefail
@@ -43,7 +43,7 @@ for entry in "$TARGET"/*; do
 done
 
 if [ ! -d "$SOURCE" ]; then
-    say "refused: the agent-container skills are not in the image at $SOURCE; Codex and OpenCode will not have the ceremonies. Rebuild the image to restore them."
+    say "refused: the agent-container skills are not in the image at $SOURCE; Codex, OpenCode and Antigravity will not have the ceremonies. Rebuild the image to restore them."
     exit 0
 fi
 

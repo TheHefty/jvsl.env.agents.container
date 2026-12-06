@@ -8,7 +8,7 @@ Proposed for the SRS gate on 2026-12-04, at the refinement.
 
 ### The problem
 
-The image pins ai-jail 2.6.4. Upstream is at 3.7.1, twenty-six releases on. Every release note
+When this epic was proposed, the image pinned ai-jail 2.6.4. Upstream had reached 3.7.1, twenty-six releases on. Every release note
 between the two was read on 2026-12-04, and **3.0.0 is the only one that breaks something here**:
 
 - **A first run of a known harness opens an access checklist**, a terminal application in which

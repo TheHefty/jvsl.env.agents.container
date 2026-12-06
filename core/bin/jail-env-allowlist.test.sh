@@ -46,7 +46,16 @@ bad() { echo "FAIL $1"; shift; for l in "$@"; do echo "     $l"; done; failures=
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin"
-printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@"\n' > "$work/bin/ai-jail"
+# The wrappers ask `ai-jail ... status --json` before launching (task mfn.1.1);
+# the stub answers that the project is onboarded, so the launch's argv is what
+# is printed and read.
+cat > "$work/bin/ai-jail" <<'STUB'
+#!/usr/bin/env bash
+for a in "$@"; do
+    [ "$a" = status ] && { echo '{"version":"3.7.1","schema_version":1,"blockers":[]}'; exit 0; }
+done
+printf '%s\n' "$@"
+STUB
 chmod +x "$work/bin/ai-jail"
 
 # Every name handed to --env by a wrapper, one per line, with any =VALUE

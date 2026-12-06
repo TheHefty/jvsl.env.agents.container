@@ -1,3 +1,4 @@
+import { readGithubApp } from '../configure/github-app.ts'
 import { buildConfiguration, isOurs, projectId, projectNames, type Configuration } from '../build/devcontainer.ts'
 import { gradleVersion, type GradleBuild } from '../build/gradle.ts'
 import { readLimits, type LimitsRead } from '../build/limits.ts'
@@ -363,6 +364,7 @@ export function configurationFor(inputs: ConfigurationInputs): {
       limits: limits.limits,
       facts: inputs.facts,
       gradleVersion: gradle.version,
+      githubApp: readGithubApp(inputs.manifest),
       // An id that is not an id's shape is decideOpen's refusal; here it
       // keeps the folder's names rather than inventing others.
       id: (() => { const r = projectId(inputs.manifest); return r.ok ? r.id : undefined })(),

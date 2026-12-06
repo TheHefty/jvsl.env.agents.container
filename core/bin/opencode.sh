@@ -6,7 +6,7 @@
 # -g opencode-ai` writes; that absolute path stays reachable as the deliberate
 # escape hatch for a human who wants the CLI unjailed.
 #
-# Adding it widened nothing. ai-jail 2.6.4 carries `opencode` as a known preset,
+# Adding it widened nothing. ai-jail carries `opencode` as a known preset,
 # and --agent-state already maps ~/.config/opencode and ~/.local/share/opencode,
 # which core/cont-init/45-agent-state-dirs.sh creates at boot so there is
 # something there to map.
@@ -48,4 +48,8 @@ jail_args=(
   --env OPENCODE_JAILED=1
 )
 
+# The project is onboarded under ai-jail 3 before the launch, with the
+# arguments the launch passes; a blocker left refuses it here, named (task
+# mfn.1.1, jail_onboard in jail-common.sh).
+jail_onboard opencode "${jail_args[@]}"
 exec ai-jail "${jail_args[@]}" opencode "$@"
