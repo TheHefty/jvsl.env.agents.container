@@ -569,3 +569,18 @@ test('the manifest controls the GitHub App key mount in the shared configuration
   assert.ok(!mounts(JSON.stringify({ githubApp: { keyPath: '/home/me/app.pem,target=/etc' } }))
     .some((entry) => entry.includes('/etc/jvsl/github-app/')))
 })
+
+test('pins valid GitHub App IDs in the generated container environment', () => {
+  const configure = (githubApp: unknown) => configurationFor({
+    ...base, manifest: JSON.stringify({ githubApp }),
+  }).configuration
+  const keyPath = '/home/me/app.pem'
+  const configured = configure({ appId: 42, installationId: 17, keyPath })
+  assert.equal(configured.containerEnv.JVSL_GITHUB_APP_ID, '42')
+  assert.equal(configured.containerEnv.JVSL_GITHUB_APP_INSTALLATION_ID, '17')
+  for (const githubApp of [undefined, { appId: 42, installationId: '17', keyPath }, { appId: 0, installationId: 17, keyPath }]) {
+    const configuration = configure(githubApp)
+    assert.ok(!('JVSL_GITHUB_APP_ID' in configuration.containerEnv))
+    assert.ok(!configuration.mounts.some((mount) => mount.includes('/etc/jvsl/github-app/')))
+  }
+})
