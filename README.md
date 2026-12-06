@@ -131,6 +131,20 @@ flowchart LR
 
 The same entries are available from the **Agent Container** view in the Explorer.
 
+### Tracker previews
+
+With Beads enabled, run **Agent Container: Show the Work**. Use **Board** to see
+what is ready, blocked or in progress, and **Backlog** to browse epics, stories and
+tasks in their hierarchy. Both views are read-only. These mockups use sample data.
+
+**Board · Tasks by story**
+
+![Tracker Board mockup showing tasks grouped by story, with Ready, Blocked and In progress columns](docs/screenshots/tracker-board.png)
+
+**Backlog · Epic, story and task hierarchy**
+
+![Tracker Backlog mockup showing an expanded epic with its stories and tasks](docs/screenshots/tracker-backlog.png)
+
 Beside it, the **Study** view lists the project's study topics: the guides the study skill builds
 under `docs/study/`, each with its state in the tracker. Two commands go with it:
 
