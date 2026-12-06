@@ -30,7 +30,7 @@ tree; nothing is empty until initialised any more.
 
 Written here rather than anywhere that could fail to load:
 
-**Charter, then SRS, then epic, then story with its scenarios, then task with its design, then
+**Charter, then SRS, then conventions, then epic, then story with its scenarios, then task with its design, then
 code.** Each is agreed with the user before the next is written. A design settled after the code
 exists is a justification, and scenarios written after the implementation describe what was built
 rather than what was wanted.

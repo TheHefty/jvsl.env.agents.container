@@ -198,6 +198,52 @@ check "1:   saying the command is missing, not skipping it" "$(grep -c 'check-gh
 check "a task is never checked for steps: it has no scenarios" \
     "$(CHECK_GHERKIN_STEPS=no-such-check-gherkin-steps run task s1 't' "$work/body" "$work/crit")" "0"
 
+# --- a story written in Portuguese (debt gh-439, task 5vl.1). The ways it fails:
+#   1. a story in pt — Cenário:, Esquema do Cenário: — in a project whose SRS has
+#      ## Segurança is refused, as #439 reported;
+#   2. widening the keywords lets a story with no scenario through, because a
+#      word like "exemplo" in prose now counts;
+#   3. a shipped SRS template's Security heading drifts from what is accepted,
+#      or a language is added, and every project initialised from it is refused.
+pt="$work/pt"
+mkdir -p "$pt/docs"
+git -C "$pt" init -q
+printf '# SRS\n\n## Segurança\n\n### Modelo de ameaças\n' > "$pt/docs/SRS.md"
+printf '# language: pt\nFuncionalidade: f\n  Cenário: acontece\n    Então é assim\n' > "$work/cenario"
+printf '# language: pt\nFuncionalidade: f\n  Esquema do Cenário: acontece com <x>\n    Então é <x>\n\n    Exemplos:\n      | x |\n      | a |\n' > "$work/esquema"
+printf '# language: pt\nFuncionalidade: f\n  Exemplo: acontece\n    Então é assim\n' > "$work/exemplo"
+printf 'Feature: f\n  Scenario Outline: with <x>\n    Then it is <x>\n\n    Examples:\n      | x |\n      | a |\n' > "$work/outline"
+printf 'Feature: f\n  Example: it happens\n    Then it is so\n' > "$work/example"
+printf 'Um exemplo do que se espera, sem nenhum cenário escrito.\nThis Scenario is described in prose, not written.\n' > "$work/prose"
+check "1: a story with Cenário:, in a project whose SRS has ## Segurança, is proposed" \
+    "$(IN="$pt" run story e1 'uma história' "$work/story" "$work/cenario")" "0"
+check "1: one with Esquema do Cenário: too" "$(IN="$pt" run story e1 'uma história' "$work/story" "$work/esquema")" "0"
+check "1: one with Exemplo: too" "$(IN="$pt" run story e1 'uma história' "$work/story" "$work/exemplo")" "0"
+check "1: the English Scenario Outline: and Example: still count" \
+    "$(run story e1 'a story' "$work/story" "$work/outline") $(run story e1 'a story' "$work/story" "$work/example")" "0 0"
+check "2: a story whose scenarios are only prose, in either language, is refused, writing nothing" \
+    "$(refused story e1 s "$work/story" "$work/prose")" "1 0"
+check "2:   naming the keyword in both languages" "$(grep -c 'Scenario:' "$work/out") $(grep -c 'Cenário:' "$work/out")" "1 1"
+nosec="$work/nosec"
+mkdir -p "$nosec/docs"
+git -C "$nosec" init -q
+printf '# SRS\n\n## Dados e aspectos legais\n' > "$nosec/docs/SRS.md"
+check "2: an SRS with neither heading is still refused" "$(IN="$nosec" refused story e1 s "$work/story" "$work/cenario")" "1 0"
+check "2:   naming both headings" "$(grep -c 'Security' "$work/out") $(grep -c 'Segurança' "$work/out")" "1 1"
+templates=0
+for tpl in "$HERE"/../../../../docs/agent/*/SRS-TEMPLATE.md; do
+    [ -f "$tpl" ] || continue
+    templates=$((templates + 1))
+    lang="$(basename "$(dirname "$tpl")")"
+    proj="$work/tpl-$lang"
+    mkdir -p "$proj/docs"
+    git -C "$proj" init -q
+    cp "$tpl" "$proj/docs/SRS.md"
+    check "3: a project whose SRS is the shipped $lang template has its Security section seen" \
+        "$(IN="$proj" run story e1 'a story' "$work/story" "$work/scen")" "0"
+done
+check "3: both shipped SRS templates were read" "$templates" "2"
+
 if [ "$failures" -gt 0 ]; then
     echo "refine-propose.test: $failures failure(s)"
     exit 1

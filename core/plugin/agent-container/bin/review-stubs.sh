@@ -27,6 +27,13 @@ if [ "$1" = kv ]; then
         set) mkdir -p "$BD_KV"; printf '%s\n' "$4" > "$BD_KV/$3"; echo "Set $3 = $4" ;;
     esac
 fi
+# `statuses --json` answers with $BD_STATUSES (bd's built-in set by default),
+# and fails with $BD_STATUSES_FAIL the way bd does when that is set.
+if [ "$1" = statuses ]; then
+    [ -n "${BD_STATUSES_FAIL:-}" ] && { echo "Error: $BD_STATUSES_FAIL" >&2; exit 1; }
+    builtin='{"built_in_statuses":[{"name":"open","category":"active"},{"name":"closed","category":"done"}],"custom_statuses":[]}'
+    echo "${BD_STATUSES:-$builtin}"
+fi
 exit 0
 SH
     cat > "$1/gh" <<'SH'

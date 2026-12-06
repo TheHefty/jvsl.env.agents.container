@@ -12,7 +12,7 @@ tasks de um projeto.** Ele vem do template e é lido por link; os documentos de 
 lá — moram com o template, no `.code-server/docs/overview/ (legacy template)`, que versiona com ele e não com um
 consumidor dele.
 
-Onde as tasks ficam na cadeia maior — termo de abertura, SRS, épico, estória, task, código — está
+Onde as tasks ficam na cadeia maior — termo de abertura, SRS, convenções, épico, estória, task, código — está
 em [Fluxo de trabalho](WORKFLOW.md). Este documento é sobre a task em si.
 
 ## Quando você precisa de uma

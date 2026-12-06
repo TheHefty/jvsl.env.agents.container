@@ -37,10 +37,11 @@ is — and a relative link can only be right in one of them.
 
 - **`claude` runs sandboxed by default.** The wrapper on PATH re-execs the CLI inside `ai-jail`;
   `/usr/bin/claude` stays reachable by absolute path when you deliberately want it unjailed.
-- **A project's `.ai-jail` can tighten the sandbox, never widen it.** Capability opt-ins are
-  refused from project config by design, so that cloning a repository cannot grant itself
-  anything. Anything that widens the map is decided in the image, which is the operator's side of
-  that line.
+- **A project's `.ai-jail` can tighten the sandbox, never widen it.** On a writable
+  migration, ai-jail 3 moves the legacy file out of the repository into its trusted policy
+  store under `$XDG_CONFIG_HOME/ai-jail` (normally `~/.config/ai-jail`). It keeps
+  restrictions and drops access requests. If the file was tracked, its deletion appears
+  in `git status`. Grants that widen the sandbox come from the operator.
 - **Treat a widening as a decision, not a workaround.** If a task needs a grant, say which grant
   and why, in the change that introduces it.
 
@@ -228,7 +229,7 @@ person debugging it at three in the morning finds out why it stopped.
 - **One epic per theme, decomposed into stories in the SRS.** The epic is named there and each
   story it breaks into is listed under it. This is what stops a story from being written for a
   change nobody could place, and a release from being assembled out of changes nobody agreed on.
-- **The order is charter, SRS, epic, story with its scenarios, task, code — and every link is a
+- **The order is charter, SRS, conventions, epic, story with its scenarios, task, code — and every link is a
   gate.** Each is agreed with the user before the next is written. The gates are cheap and every
   one is load-bearing: a design settled after the code exists is a justification, and scenarios
   written after the implementation describe what was built rather than what was wanted. The whole

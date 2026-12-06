@@ -58,4 +58,8 @@ else
   echo "claude: the image carries no agent-container plugin at $AGENT_PLUGIN, so the ceremonies are not available; a rebuild is what brings it back." >&2
 fi
 
+# The project is onboarded under ai-jail 3 before the launch, with the
+# arguments the launch passes; a blocker left refuses it here, named (task
+# mfn.1.1, jail_onboard in jail-common.sh).
+jail_onboard claude "${jail_args[@]}"
 exec ai-jail "${jail_args[@]}" claude "${plugin_args[@]}" "$@"

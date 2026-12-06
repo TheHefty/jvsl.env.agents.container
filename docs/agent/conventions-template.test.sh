@@ -190,6 +190,24 @@ pt-BR/INITIALIZATION.md;`.githooks/pre-commit` chama `check-conventions` pelo `P
 pt-BR/INITIALIZATION.md;explique que o container dos agentes fornece o comando
 TABLE
 
+# The same agreed gate belongs in every document that lists the chain (x1t).
+PROJECT_ROOT="$HERE/../.."
+while IFS='|' read -r file chain; do
+    case "$file" in
+        en/*|pt-BR/*) f="$ROOT/$file" ;;
+        *) f="$PROJECT_ROOT/$file" ;;
+    esac
+    check "$file: conventions come after the SRS and before the epic" \
+        "$(if [ -f "$f" ] && grep -Fq -- "$chain" <<< "$(tr '\n' ' ' < "$f")"; then echo yes; else echo no; fi)" "yes"
+done <<'TABLE'
+CLAUDE.md|Charter, then SRS, then conventions, then epic
+assets/project/CLAUDE.md|Charter, then SRS, then conventions, then epic
+en/RULES.md|charter, SRS, conventions, epic
+en/TASKS.md|charter, SRS, conventions, epic
+pt-BR/RULES.md|termo de abertura, SRS, convenções, épico
+pt-BR/TASKS.md|termo de abertura, SRS, convenções, épico
+TABLE
+
 if [ "$failures" -gt 0 ]; then
     echo "conventions-template.test: $failures failure(s)"
     exit 1

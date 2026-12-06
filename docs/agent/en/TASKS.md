@@ -12,7 +12,7 @@ in the project's own `docs/PLANNING/`, which starts empty. Decisions about the t
 not go there — they live with the template, in `.code-server/docs/overview/ (legacy template)`, which versions with
 it rather than with a consumer of it.
 
-Where tasks sit in the larger chain — charter, SRS, epic, story, task, code — is in
+Where tasks sit in the larger chain — charter, SRS, conventions, epic, story, task, code — is in
 [Workflow](WORKFLOW.md). This document is about the task itself.
 
 ## When you need one

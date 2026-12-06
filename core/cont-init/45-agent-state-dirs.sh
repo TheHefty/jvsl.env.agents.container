@@ -36,7 +36,13 @@ ROOT="${AGENT_STATE_ROOT:-/config}"
 # OpenCode keeps its config under ~/.config/opencode and its login and sessions
 # under ~/.local/share/opencode (story
 # opencode-is-installed-and-runs-sandboxed-keeping-its-login).
-for dir in "$ROOT/.claude" "$ROOT/.codex" "$ROOT/.agents" "$ROOT/.config/opencode" "$ROOT/.local/share/opencode"; do
+# Antigravity stores its login in ~/.gemini and plugin state in ~/.config/antigravity.
+for dir in "$ROOT/.claude" "$ROOT/.codex" "$ROOT/.agents" "$ROOT/.config/opencode" "$ROOT/.local/share/opencode" "$ROOT/.gemini" "$ROOT/.config/antigravity"; do
+    if [[ "$dir" = "$ROOT/.config/antigravity" && -L "$ROOT/.config" ]] ||
+       [[ ( "$dir" = "$ROOT/.gemini" || "$dir" = "$ROOT/.config/antigravity" ) && -L "$dir" ]]; then
+        echo "45-agent-state-dirs: refused: $dir or its parent is a symlink."
+        continue
+    fi
     if [ "$dir" = "$ROOT/.agents" ] && [ -L "$dir" ]; then
         echo "45-agent-state-dirs: refused: $dir is a symlink; leaving the link and its target untouched."
         continue

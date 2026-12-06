@@ -78,7 +78,12 @@ if [ "$review" = yes ]; then
     last="$("$BD" kv get review.last 2>/dev/null)" || last=""
     echo
     echo "## Closed without the review"
-    bash "$HERE/review-bypassed" "$last" || rc=1
+    # A list that could not be made keeps the window where it is, so the next
+    # review shows what this one could not (gvf.1).
+    if ! bash "$HERE/review-bypassed" "$last"; then
+        echo "review-settle: what closed past the review could not be listed, so the window stays at ${last}: the next review covers it."
+        exit 1
+    fi
     err="$(mktemp)"
     if { [ -z "$last" ] || "$BD" kv set review.since "$last" >/dev/null 2>"$err"; } \
         && "$BD" kv set review.last "$now" >/dev/null 2>>"$err"; then :
