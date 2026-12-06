@@ -84,7 +84,14 @@ chown -R abc:abc "$DATA_DIR"
 # CLAUDE_CONFIG_DIR (/config/.claude), and root-owned files there break the
 # user the container actually runs as. `init` without --force leaves an
 # existing config.toml alone, so a re-run on every boot is a no-op.
-s6-setuidgid abc env HOME=/config ai-memory --data-dir "$DATA_DIR" init
+if ! s6-setuidgid abc env HOME=/config ai-memory --data-dir "$DATA_DIR" init; then
+    refuse "could not initialize the store at $DATA_DIR; it is not served."
+fi
+# A new store already has its token. Existing stores may still allow
+# unauthenticated requests, so enable auth before any service can start.
+if ! s6-setuidgid abc env HOME=/config ai-memory --data-dir "$DATA_DIR" auth enable; then
+    refuse "could not enable bearer authentication for $DATA_DIR; it is not served."
+fi
 
 # --apply is idempotent and keeps unrelated entries, so re-running is safe.
 #
@@ -98,6 +105,8 @@ s6-setuidgid abc env HOME=/config ai-memory --data-dir "$DATA_DIR" init
 # instead of basename($cwd), so subdirectories and linked worktrees of one
 # monorepo share a single project identity — which is what a monorepo template
 # wants by default.
+# auth enable updates existing registrations. Install the Claude bridge
+# explicitly as well, so a fresh home receives it on the first boot.
 s6-setuidgid abc env HOME=/config ai-memory --data-dir "$DATA_DIR" \
     install-mcp --client claude-code --apply
 

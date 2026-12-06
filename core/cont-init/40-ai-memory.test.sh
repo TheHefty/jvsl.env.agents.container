@@ -40,6 +40,7 @@ while [[ "$1" == *=* ]]; do
     shift
 done
 printf '%s\n' "$*" >> "$AI_MEMORY_TEST_CALLS"
+if [[ "$*" = *" auth enable" && "${AUTH_ENABLE_FAIL:-}" = 1 ]]; then exit 1; fi
 SH
 
 # `ai-memory --version`, which the hook asks directly, as root: it reads nothing.
@@ -82,6 +83,9 @@ check "a project without the marker receives no ai-memory wiring" \
 
 touch "$work/.ai-memory.toml"
 run "$work/.ai-memory.toml"
+check "authentication is enabled after init and before MCP setup" \
+    "$(sed -E 's/^.*--data-dir [^ ]+ //' "$calls" | head -3)" \
+    "$(printf '%s\n' init 'auth enable' 'install-mcp --client claude-code --apply')"
 check "the existing Claude Code MCP registration remains" \
     "$(grep -c 'install-mcp --client claude-code --apply' "$calls")" "1"
 check "an opted-in project also receives a Codex MCP registration" \
@@ -145,5 +149,11 @@ rm -rf "$work/data" "$work/backups" "$work/run"
 run "$work/.ai-memory.toml" > /dev/null 2>&1
 check "a project with no store yet has nothing to archive, and is stamped" \
     "$(archives | wc -l | tr -d ' ') $(cat "$stamp")" "0 3.7.2"
+
+AUTH_ENABLE_FAIL=1 run "$work/.ai-memory.toml" >/dev/null 2>&1 || true
+check "failed authentication setup parks the service" \
+    "$(grep -c 'could not enable bearer authentication' "$refusal" 2>/dev/null || true)" "1"
+check "failed authentication setup leaves client configuration alone" \
+    "$(grep -c 'install-mcp' "$calls" || true)" "0"
 
 exit "$failures"

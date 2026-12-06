@@ -31,3 +31,15 @@ that the agent uses the owner's GitHub identity.
 
 See [the GitHub App epic](SRS/epics-and-stories/the-agent-acts-on-github-as-the-app-its-project-names.md)
 for the app configuration and jail integration.
+
+## ai-memory authentication
+
+For an opted-in project, the boot hook initializes the store and enables
+bearer authentication before the loopback service starts. It parks the service
+if setup fails. Existing data stays on the persistent volume, as does the
+credential in `/config/ai-memory/auth-tokens/default`.
+
+Claude's MCP bridge and the hooks read credentials from disk. Codex's wrapper
+reads the token from the store and passes only the environment variable name
+to ai-jail. ai-jail 3.7.1 supplies bwrap options through a file descriptor,
+which keeps the token value out of process arguments.
