@@ -22,8 +22,12 @@ GitHub CLI configuration is only mapped in containers without an App.
 
 The service renews ten minutes before expiry. If a request fails, it keeps the
 previous token until its expiry and retries after a minute. The service logs
-local diagnostics and HTTP status codes. It omits credentials and response
-bodies from its logs. Without configured IDs, it reports that fact and parks.
+the key path and both IDs, with the HTTP status and a redacted API message
+when GitHub answers. It writes that diagnosis to the decisions log and the
+read-only runtime's `error` file. The `gh` wrapper displays it when App mode is
+configured and no credential is available. A successful issuance clears the
+error. Without configured IDs, the service parks and a boot hook records
+that the agent uses the owner's GitHub identity.
 
 See [the GitHub App epic](SRS/epics-and-stories/the-agent-acts-on-github-as-the-app-its-project-names.md)
 for the app configuration and jail integration.
