@@ -461,6 +461,37 @@ if docker exec "$NAME" sh -c 'command -v ai-jail >/dev/null && command -v claude
     jail_run 'test ! -r /etc/jvsl/github-app/key.pem' \
         || fail "could not establish that the GitHub App key is unreadable inside the jail"
 
+    # Use disposable files in the actual owner and App locations. No network
+    # account is needed: the HTTP probe is forced to an unreachable local
+    # proxy, and auth status still names the configured account on failure.
+    docker exec -u "$USER_NAME" "$NAME" bash -ec '
+        mkdir -p /config/.config/gh
+        printf "owner fixture\n" > /config/.config/gh/hosts.yml
+    '
+    docker exec "$NAME" bash -ec '
+        install -d -g abc -m 0750 /run/jvsl/github-app
+        printf "github.com:\n    user: fixture-app[bot]\n    oauth_token: ghs_fixture\n    git_protocol: https\n" > /run/jvsl/github-app/hosts.yml
+        chgrp abc /run/jvsl/github-app/hosts.yml
+        chmod 0640 /run/jvsl/github-app/hosts.yml
+    '
+    docker exec -u "$USER_NAME" -e HOME=/config -e JVSL_GITHUB_APP_ID=42 \
+        -e JVSL_GITHUB_APP_INSTALLATION_ID=17 -w "$JAIL_PROJECT" "$NAME" bash -ec '
+        source /usr/local/lib/jail-common.sh
+        ai-jail "${JAIL_COMMON_ARGS[@]}" bash -ec "$1"
+    ' _ '
+        test "$GH_CONFIG_DIR" = /run/jvsl/github-app
+        test ! -r /config/.config/gh/hosts.yml
+        test "$(gh auth token --hostname github.com)" = ghs_fixture
+        status="$(HTTPS_PROXY=http://127.0.0.1:1 NO_PROXY= gh auth status --hostname github.com 2>&1 || true)"
+        grep -Fq "fixture-app[bot]" <<< "$status"
+        credential="$(printf "protocol=https\nhost=github.com\n\n" | GIT_TERMINAL_PROMPT=0 git credential fill)"
+        grep -Fxq "password=ghs_fixture" <<< "$credential"
+        if touch "$GH_CONFIG_DIR/.write-check" 2>/dev/null; then exit 1; fi
+    ' || fail "the App must supply gh and git credentials through a read-only map without exposing the owner login"
+    docker exec "$NAME" unlink /config/.config/gh/hosts.yml
+    docker exec "$NAME" unlink /run/jvsl/github-app/hosts.yml
+    echo "booted.test: gh names the App and git uses its token; the owner credentials stay outside the jail"
+
     # **An agent started from / is refused before the jail opens** (debt 7j3).
     # From /, ai-jail's project bind would cover the jail's fresh /proc, /dev
     # and /tmp with the container's own. The refusal comes from jail-common,
