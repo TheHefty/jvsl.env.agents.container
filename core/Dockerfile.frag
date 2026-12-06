@@ -23,6 +23,8 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 USER root
 
+RUN install -d -o root -g root -m 0700 /etc/jvsl/github-app
+
 # 1. System dependencies, Bubblewrap, Socat and Docker tools.
 #
 # **`libssl-dev` is the one of the launcher's five libraries that stayed.** The

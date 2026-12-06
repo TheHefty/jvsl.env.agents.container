@@ -13,7 +13,8 @@ COPY core/booted.test.fixture/entrypoint.sh /entrypoint.sh
 # booted.test.sh is about the *hook* — that it ran, and as abc — not about what
 # bd does with a database, which is the tool's own business.
 COPY core/booted.test.fixture/bd-stub.sh /usr/local/bin/bd
-RUN chmod +x /usr/local/bin/bd
+RUN chmod +x /usr/local/bin/bd \
+ && install -d -o root -g root -m 0700 /etc/jvsl/github-app
 
 # **And s6-setuidgid, which must really drop privileges here.** The base image
 # provides it; this stand-in does not, and the first hook it carries that uses

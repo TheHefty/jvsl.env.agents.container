@@ -26,6 +26,9 @@ fail() { echo "image.test: FAIL: $*" >&2; exit 1; }
 docker image inspect "$IMAGE" >/dev/null 2>&1 \
     || fail "no such image: $IMAGE (pass it as the first argument, or set CORE_TEST_IMAGE)"
 
+key_dir="$(docker run --rm --entrypoint stat "$IMAGE" -c '%u:%g %a' /etc/jvsl/github-app)"
+[ "$key_dir" = "0:0 700" ] || fail "GitHub App key directory must be root:root 0700, got $key_dir"
+
 # --- the label, from outside ---------------------------------------------
 
 metadata="$(docker image inspect "$IMAGE" \

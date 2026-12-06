@@ -62,3 +62,19 @@ export function checkKey(path: string, read: (p: string) => string = (p) => read
   }
   return { ok: true }
 }
+
+/** Read the host mount source without letting it add fields to Docker's mount string. */
+export function githubAppKeyPath(manifest: string | null): string | undefined {
+  try {
+    const data: unknown = JSON.parse(manifest ?? '{}')
+    if (data === null || typeof data !== 'object' || !('githubApp' in data)) return undefined
+    const app = data.githubApp
+    if (app === null || typeof app !== 'object' || !('keyPath' in app)) return undefined
+    const path = app.keyPath
+    if (typeof path !== 'string' || !/^(?:\/|[A-Za-z]:[\\/])/.test(path)) return undefined
+    if (/[,"]|\$\{/.test(path) || [...path].some((character) => character.charCodeAt(0) < 32)) return undefined
+    return path
+  } catch {
+    return undefined
+  }
+}
