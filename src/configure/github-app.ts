@@ -63,17 +63,22 @@ export function checkKey(path: string, read: (p: string) => string = (p) => read
   return { ok: true }
 }
 
-/** Read the host mount source without letting it add fields to Docker's mount string. */
-export function githubAppKeyPath(manifest: string | null): string | undefined {
+function validId(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+}
+
+/** Read the entire App configuration before handing its identifiers to the root service. */
+export function readGithubApp(manifest: string | null): GithubApp | undefined {
   try {
     const data: unknown = JSON.parse(manifest ?? '{}')
     if (data === null || typeof data !== 'object' || !('githubApp' in data)) return undefined
     const app = data.githubApp
-    if (app === null || typeof app !== 'object' || !('keyPath' in app)) return undefined
+    if (app === null || typeof app !== 'object' || !('keyPath' in app) || !('appId' in app) || !('installationId' in app)) return undefined
+    if (!validId(app.appId) || !validId(app.installationId)) return undefined
     const path = app.keyPath
     if (typeof path !== 'string' || !/^(?:\/|[A-Za-z]:[\\/])/.test(path)) return undefined
     if (/[,"]|\$\{/.test(path) || [...path].some((character) => character.charCodeAt(0) < 32)) return undefined
-    return path
+    return { appId: app.appId, installationId: app.installationId, keyPath: path }
   } catch {
     return undefined
   }
