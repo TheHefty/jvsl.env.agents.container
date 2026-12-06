@@ -122,9 +122,20 @@ JAIL_COMMON_ARGS=(
 # indistinguishable in effect from an absent one — gh says it is not logged in
 # either way — so creating it removes the assumption instead of leaving it to be
 # discovered.
-GH_CONFIG_DIR="${GH_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/gh}"
-mkdir -p "$GH_CONFIG_DIR" 2>/dev/null || true
-[ -d "$GH_CONFIG_DIR" ] && JAIL_COMMON_ARGS+=(--map "$GH_CONFIG_DIR")
+# The generated container configuration pins App mode. Never fall back to
+# the owner's credentials while the root signer is starting or retrying.
+if [[ -n "${JVSL_GITHUB_APP_ID:-}${JVSL_GITHUB_APP_INSTALLATION_ID:-}" ]]; then
+    app_gh_dir="${JVSL_GITHUB_APP_RUNTIME:-/run/jvsl/github-app}"
+    JAIL_COMMON_ARGS+=(--env "GH_CONFIG_DIR=$app_gh_dir")
+    if [[ -d "$app_gh_dir" ]]; then
+        JAIL_COMMON_ARGS+=(--map "$app_gh_dir")
+    fi
+    unset app_gh_dir
+else
+    GH_CONFIG_DIR="${GH_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/gh}"
+    mkdir -p "$GH_CONFIG_DIR" 2>/dev/null || true
+    [ -d "$GH_CONFIG_DIR" ] && JAIL_COMMON_ARGS+=(--map "$GH_CONFIG_DIR")
+fi
 
 # **The developer's journal home, read-write, for every agent** (debt
 # the-developer-global-journal-outbox-loses-the-entry-it-kept, task fxn.1).
