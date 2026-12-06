@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.6.0](https://github.com/TheHefty/jvsl.env.agents.container/compare/v2.5.0...v2.6.0) (2026-12-06)
+
+
+### Features
+
+* ai-jail 3.7.1, and the wrappers onboard a project before launching ([#479](https://github.com/TheHefty/jvsl.env.agents.container/issues/479)) ([#486](https://github.com/TheHefty/jvsl.env.agents.container/issues/486)) ([4a9430c](https://github.com/TheHefty/jvsl.env.agents.container/commit/4a9430c2b5a39df9e9f06d4faf81b8fce0c712e3))
+* ai-memory 3.7.2, and the store backed up before a newer binary serves it ([#481](https://github.com/TheHefty/jvsl.env.agents.container/issues/481)) ([#485](https://github.com/TheHefty/jvsl.env.agents.container/issues/485)) ([161e639](https://github.com/TheHefty/jvsl.env.agents.container/commit/161e6395929990bdd688a90c38613cf436b17111))
+* announce migration of legacy AI Jail project policy ([#491](https://github.com/TheHefty/jvsl.env.agents.container/issues/491)) ([ea9e938](https://github.com/TheHefty/jvsl.env.agents.container/commit/ea9e938141506895c04e2fbdcd4407ce3e0b4b89))
+* Configure names the project's GitHub App in the manifest ([#480](https://github.com/TheHefty/jvsl.env.agents.container/issues/480)) ([#483](https://github.com/TheHefty/jvsl.env.agents.container/issues/483)) ([bcd4b0f](https://github.com/TheHefty/jvsl.env.agents.container/commit/bcd4b0fbba8f9f1a4e9f93063a5d7dde27aa0ce2))
+* mount the configured GitHub App key for root ([#498](https://github.com/TheHefty/jvsl.env.agents.container/issues/498)) ([68c13bb](https://github.com/TheHefty/jvsl.env.agents.container/commit/68c13bbfc84904674603e9c6c3518c7b38a46ca0))
+* report GitHub identity and App token failures ([#504](https://github.com/TheHefty/jvsl.env.agents.container/issues/504)) ([#505](https://github.com/TheHefty/jvsl.env.agents.container/issues/505)) ([84f4b2f](https://github.com/TheHefty/jvsl.env.agents.container/commit/84f4b2f5793fe39fe7ca06da02f71ff0c01206b3))
+* require bearer authentication for ai-memory stores ([#508](https://github.com/TheHefty/jvsl.env.agents.container/issues/508)) ([#510](https://github.com/TheHefty/jvsl.env.agents.container/issues/510)) ([44f8fa0](https://github.com/TheHefty/jvsl.env.agents.container/commit/44f8fa0b8c2c5761c32a7b4fc853def3cdf08c0b))
+* run Antigravity CLI in the jail with persistent state ([#496](https://github.com/TheHefty/jvsl.env.agents.container/issues/496)) ([a5e5cb1](https://github.com/TheHefty/jvsl.env.agents.container/commit/a5e5cb1b9ba465aecb2513932db318d24bcfdd07))
+* the image installs agy from Google's manifest, checking its sha512 ([#482](https://github.com/TheHefty/jvsl.env.agents.container/issues/482)) ([#484](https://github.com/TheHefty/jvsl.env.agents.container/issues/484)) ([d6d9545](https://github.com/TheHefty/jvsl.env.agents.container/commit/d6d9545b2c03576c04f2c8c00065a84f7fa43722))
+* use renewable GitHub App credentials in the jail ([#503](https://github.com/TheHefty/jvsl.env.agents.container/issues/503)) ([d1b0030](https://github.com/TheHefty/jvsl.env.agents.container/commit/d1b0030c92a68e5122e73756ab462c4de18ef11e))
+
+
+### Bug Fixes
+
+* **ci:** limit concurrent image builds ([#468](https://github.com/TheHefty/jvsl.env.agents.container/issues/468)) ([da32502](https://github.com/TheHefty/jvsl.env.agents.container/commit/da32502bd0e614009511bb70baf1a13326f6ca7e))
+* include the conventions gate in every documented chain ([#476](https://github.com/TheHefty/jvsl.env.agents.container/issues/476)) ([f90a2b3](https://github.com/TheHefty/jvsl.env.agents.container/commit/f90a2b3a00170b7dc7d1e34a8884756b4d770fd1))
+* refine-propose recognises pt scenarios and the templates' Security headings ([#478](https://github.com/TheHefty/jvsl.env.agents.container/issues/478)) ([71591ab](https://github.com/TheHefty/jvsl.env.agents.container/commit/71591abd78534c4bbd592ba9bf75fbc9398cc73f))
+* review-bypassed lists every close past a rule the wrapper enforces ([#477](https://github.com/TheHefty/jvsl.env.agents.container/issues/477)) ([3f9a817](https://github.com/TheHefty/jvsl.env.agents.container/commit/3f9a8175a97d8ee131d70e42fb59ae330fe558e6))
+
 ## [2.5.0](https://github.com/TheHefty/jvsl.env.agents.container/compare/v2.4.0...v2.5.0) (2026-12-04)
 
 
