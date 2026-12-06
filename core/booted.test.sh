@@ -743,7 +743,9 @@ if docker run --rm --entrypoint sh "$IMAGE" -c 'command -v ai-memory >/dev/null'
     echo "3fe40014a43f635f487d453c31ab1d1d2827451f7d1c2c2b685def617f48275c  $old_tgz" | sha256sum -c - >/dev/null \
         || fail "ai-memory 2.0.1's tarball does not match its pinned digest"
     mkdir -p "$WORK/old" && tar -xzf "$old_tgz" -C "$WORK/old" ./ai-memory
-    docker run -d --name "$MEMORY" --security-opt seccomp=unconfined -e PUID=1000 -e PGID=1000 -e PASSWORD= "$IMAGE" >/dev/null \
+    docker run -d --name "$MEMORY" --cap-add=SYS_ADMIN --security-opt seccomp=unconfined \
+        --security-opt systempaths=unconfined --security-opt apparmor=unconfined \
+        -e PUID=1000 -e PGID=1000 -e PASSWORD= "$IMAGE" >/dev/null \
         || fail "the container for the ai-memory backup check would not start"
     trap 'docker rm -f "$MEMORY" >/dev/null 2>&1 || true; cleanup' EXIT
     wait_for_boot 1 "$MEMORY"
@@ -753,6 +755,8 @@ if docker run --rm --entrypoint sh "$IMAGE" -c 'command -v ai-memory >/dev/null'
         mkdir -p /config/workspace && touch /config/workspace/.ai-memory.toml
         /tmp/ai-memory-2.0.1 --data-dir /config/ai-memory init >/dev/null 2>&1' \
         || fail "ai-memory 2.0.1 could not write a store to check the backup against"
+    docker exec "$MEMORY" test ! -s /config/ai-memory/auth-tokens/default \
+        || fail "the legacy fixture already has a token, so the migration check would be vacuous"
     docker restart "$MEMORY" >/dev/null || fail "the ai-memory container would not restart"
     wait_for_boot 2 "$MEMORY"
     archive="$(docker exec "$MEMORY" sh -c 'ls /config/ai-memory-backups/unstamped-to-*.tar.gz 2>/dev/null')" \
@@ -768,6 +772,12 @@ if docker run --rm --entrypoint sh "$IMAGE" -c 'command -v ai-memory >/dev/null'
     done
     docker exec -u "$USER_NAME" -e HOME=/config "$MEMORY" ai-memory healthcheck >/dev/null 2>&1 \
         || { logs "$MEMORY" | tail -20 >&2; fail "ai-memory $want did not serve the store after backing it up; the log is above"; }
+    memory_probe="$(cd "$(dirname "${BASH_SOURCE[0]}")/../scripts" && pwd)/ai-memory-mcp-probe.py"
+    docker exec -i -u "$USER_NAME" -e HOME=/config -w /config/workspace "$MEMORY" \
+        python3 - < "$memory_probe" \
+        || fail "the migrated ai-memory store did not require auth and answer both MCP clients"
+    token_path=/config/ai-memory/auth-tokens/default
+    token_digest="$(docker exec -u "$USER_NAME" "$MEMORY" sha256sum "$token_path")"
     order="$(logs "$MEMORY" | grep -n -E '40-ai-memory: backed up|ai-memory starting' | head -2)"
     case "$order" in
         *'40-ai-memory: backed up'*$'\n'*'ai-memory starting'*) ;;
@@ -775,6 +785,8 @@ if docker run --rm --entrypoint sh "$IMAGE" -c 'command -v ai-memory >/dev/null'
     esac
     docker restart "$MEMORY" >/dev/null || fail "the ai-memory container would not restart a second time"
     wait_for_boot 3 "$MEMORY"
+    [ "$(docker exec -u "$USER_NAME" "$MEMORY" sha256sum "$token_path")" = "$token_digest" ] \
+        || fail "the server's token changed on an ordinary restart"
     count="$(docker exec "$MEMORY" sh -c 'ls /config/ai-memory-backups/*.tar.gz | wc -l')"
     [ "$count" = 1 ] || fail "a store already stamped at $want was archived again: $count archives"
     echo "booted.test: a store ai-memory 2.0.1 wrote is archived and read back before $want serves it, and not again on the next boot"
