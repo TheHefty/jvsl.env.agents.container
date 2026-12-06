@@ -54,9 +54,13 @@ Start in VS Code on the **host**, with Docker running. Open the Command Palette 
 
 ```mermaid
 flowchart TD
-    Start["Open VS Code on the host"] --> Choice{"Do you already have a project?"}
-    Choice -->|No| Create["Agent Container: Create a Project…"]
-    Choice -->|Yes| Open["Agent Container: Open a Project…"]
+    Start["Open VS Code on the host"] --> Choice{"What are you starting with?"}
+    Choice -->|An idea| Brainstorm["Agent Container: Brainstorm an Idea…"]
+    Brainstorm --> Refine["Develop the idea in the ideation container"]
+    Refine --> Ready["Mark IDEA.md ready when the idea is agreed"]
+    Ready --> Create["Agent Container: Create a Project…"]
+    Choice -->|A new project| Create
+    Choice -->|An existing folder| Open["Agent Container: Open a Project…"]
     Create --> Setup["Choose a folder, stacks, versions and limits"]
     Open --> Manifest{"Does the folder have a manifest?"}
     Manifest -->|No| Setup
@@ -70,6 +74,15 @@ flowchart TD
 Once the window is connected, open a terminal to run your project's tools or an agent:
 `claude`, `codex`, `opencode` or `agy`. On the first Antigravity launch, follow its
 sign-in prompt using a Google account dedicated to `agy`.
+
+### Develop an idea before creating a project
+
+1. From VS Code on the host, run **Agent Container: Brainstorm an Idea…**. The extension
+   opens your ideas folder in a dedicated container with the ideation rules.
+2. Work with an agent on the idea and record the agreed scope in its `IDEA.md`. Use the
+   ideation workflow to mark it ready when you want to start the project.
+3. Back in a host window, run **Agent Container: Create a Project…** and select the ready
+   idea. Create uses its stack choices as defaults and asks where to put the new project.
 
 ### Where things run
 
@@ -108,6 +121,7 @@ flowchart LR
 
 | Command | What it does |
 |---|---|
+| **Agent Container: Brainstorm an Idea…** | Opens the shared ideas folder in a dedicated ideation container. Ready ideas can be selected when creating a project |
 | **Agent Container: Create a Project…** | Asks for stacks, versions, limits and a location. It writes the project, initialises git, builds the image and reopens the window inside the container |
 | **Agent Container: Open a Project…** | Opens an existing folder. A folder without a manifest goes through the same questions a new project answers |
 | **Agent Container: Build the Image** | Composes and builds the image in a terminal, without reopening the window |
