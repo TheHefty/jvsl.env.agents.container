@@ -8,15 +8,26 @@ mkdir "$work/bin"
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$work/key.pem" 2>/dev/null
 openssl pkey -in "$work/key.pem" -pubout -out "$work/public.pem"
 export PROBE="$work"
+export DECISIONS_LIB="${DECISIONS_LIB:-$(cd "$(dirname "$RUN")/../../decisions" 2>/dev/null && pwd)/decisions.sh}"
+if [[ ! -f "$DECISIONS_LIB" ]]; then export DECISIONS_LIB=/usr/local/lib/jvsl/decisions.sh; fi
+export DECISIONS_LOG="$work/decisions/log"
+mkdir "$work/decisions"
 
 # The runner need not have abc. The image runs the same fixture with its
 # real group and s6-setuidgid, so it also checks access as abc.
 if [[ "${GITHUB_APP_TEST_REAL_GROUP:-}" = 1 ]]; then
     chmod 0711 "$work"
+    chown abc:abc "$work/decisions"
 else
     cat > "$work/bin/chgrp" <<'STUB'
 #!/usr/bin/env bash
 [ "$1" = abc ]
+STUB
+    cat > "$work/bin/s6-setuidgid" <<'STUB'
+#!/usr/bin/env bash
+[ "$1" = abc ] || exit 2
+shift
+exec "$@"
 STUB
 fi
 cat > "$work/bin/mv" <<'STUB'
@@ -37,8 +48,14 @@ echo "$1" >> "$PROBE/sleeps"
 [[ "${PROBE_STOP:-}" != 1 ]] || exit 77
 count=$(wc -l < "$PROBE/sleeps")
 if [[ "$count" = 2 ]]; then
-    # The second mint was malformed. The first generation is still intact.
+    # GitHub refused the second mint. The first generation is still intact.
     [ "$(cat "$PROBE/output/token")" = fixture_first ] || exit 99
+    for report in "$PROBE/output/error" "$PROBE/decisions/log"; do
+        grep -Fq "$PROBE/key.pem" "$report"
+        grep -Fq 'App 42, installation 17' "$report"
+        grep -Fq 'HTTP 403: "Resource not accessible by integration [redacted] [redacted]"' "$report"
+        ! grep -q 'ghs_never_log_fixture\|eyJ' "$report"
+    done
 fi
 [[ "$count" -lt 3 ]] || exit 77
 echo "$(( $(cat "$PROBE/clock") + $1 ))" > "$PROBE/clock"
@@ -55,10 +72,14 @@ case "${@: -1}" in
         printf '{"id":%s,"slug":"fixture-app"}\n200' "${PROBE_APP_ID:-42}"
         ;;
     https://api.github.com/app/installations/17/access_tokens)
+        if [[ "${PROBE_PARTIAL:-}" = 1 ]]; then
+            printf '{"token":"fixture_partial"}\n201'
+            exit 0
+        fi
         count=$(grep -c access_tokens "$PROBE/urls")
         case "$count" in
             1) token=fixture_first; lifetime=605 ;;
-            2) printf '{"token":"fixture_partial"}\n201'; exit 0 ;;
+            2) printf '{"message":"Resource not accessible by integration %s ghs_never_log_fixture"}\n403' "${auth#Authorization: Bearer }"; exit 0 ;;
             3) token=fixture_renewed; lifetime=3600 ;;
             *) exit 97 ;;
         esac
@@ -85,6 +106,7 @@ JVSL_GITHUB_APP_ID=42 JVSL_GITHUB_APP_INSTALLATION_ID=17 bash "$RUN" > "$work/lo
 [ "$(head -2 "$work/sleeps")" = "$(printf '5\n60')" ]
 [ "$(grep -c access_tokens "$work/urls")" = 3 ]
 [ "$(cat "$work/output/token")" = fixture_renewed ]
+[ ! -e "$work/output/error" ]
 [ "$(stat -Lc %a "$work/output/token")" = 640 ]
 [ "$(stat -c %a "$work/output" )" = 750 ]
 [ -L "$work/output/current" ]
@@ -120,5 +142,12 @@ PROBE_STOP=1 PROBE_APP_ID=99 JVSL_GITHUB_APP_ID=42 JVSL_GITHUB_APP_INSTALLATION_
 [ "$(cat "$work/urls")" = https://api.github.com/app ]
 [ ! -e "$work/mismatched/token" ]
 grep -Fq 'did not identify the configured App 42' "$work/mismatch.log"
+
+rc=0
+PROBE_STOP=1 PROBE_PARTIAL=1 JVSL_GITHUB_APP_ID=42 JVSL_GITHUB_APP_INSTALLATION_ID=17 \
+    JVSL_GITHUB_APP_RUNTIME="$work/partial" bash "$RUN" > "$work/partial.log" 2>&1 || rc=$?
+[ "$rc" = 77 ]
+[ ! -e "$work/partial/token" ]
+grep -Fq 'no usable token and expiry' "$work/partial/error"
 
 echo "github-app service: parks, signs, publishes by rename, preserves the previous token on failure, and renews"

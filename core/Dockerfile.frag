@@ -381,6 +381,10 @@ COPY core/cont-init/46-agent-skills.sh /custom-cont-init.d/46-agent-skills.sh
 # Points the project's git at its .githooks, whose pre-commit holds Markdown
 # under the size limit, when nothing else was chosen (story
 # the-markdown-size-check-runs-on-every-commit-in-a-project).
+COPY core/cont-init/48-github-app.sh /custom-cont-init.d/48-github-app.sh
+COPY core/bin/github-app-gh.sh /usr/local/bin/gh
+RUN chmod +x /custom-cont-init.d/48-github-app.sh /usr/local/bin/gh
+
 COPY core/cont-init/47-git-hooks-path.sh /custom-cont-init.d/47-git-hooks-path.sh
 RUN chmod +x /custom-cont-init.d/45-agent-state-dirs.sh /custom-cont-init.d/46-agent-skills.sh /custom-cont-init.d/47-git-hooks-path.sh
 

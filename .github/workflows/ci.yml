@@ -374,6 +374,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: installation credentials are signed, published and renewed
         run: bash core/services/svc-github-app/run.test.sh
+      - name: owner mode and App failures are reported
+        run: bash core/cont-init/48-github-app.test.sh
 
   measures:
     needs: changes
