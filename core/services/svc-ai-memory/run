@@ -40,6 +40,17 @@ if [[ ! -f "$MARKER" ]]; then
     exec sleep infinity
 fi
 
+# A store the boot hook could not archive is not served (task j1v.1.1): a newer
+# server would migrate it with nothing to go back to. The hook left the store,
+# the archive's path and the reason; they are said here, once, and the service
+# parks. A later boot that can archive it clears the file.
+REFUSAL="${AI_MEMORY_REFUSAL:-/run/jvsl/ai-memory.refused}"
+if [[ -f "$REFUSAL" ]]; then
+    echo "**** ai-memory not started: $(cat "$REFUSAL") ****"
+    echo "**** free room or fix the cause, then restart the container ****"
+    exec sleep infinity
+fi
+
 # The store lives on the persistent named volume, not in the image layer: it is
 # a git-backed wiki plus a SQLite index, and the whole point is that it outlives
 # the rebuild that follows every stack change.
@@ -66,10 +77,9 @@ chown abc:abc "$BACKUP_DIR"
 
 export HOME=/config
 
-# Loopback only, and no bearer token, because the only clients are in this
-# container: the agents' hooks and MCP clients. Nothing outside can reach it
-# — the port is never published by `start`, and the nested rootless daemon runs
-# with --disable-host-loopback, so a container it starts cannot dial in either.
+# Loopback only. The boot hook enables bearer authentication for every
+# store before the service starts. The port is never published, and the
+# nested rootless daemon disables host loopback for its containers.
 # Not `exec`, which is what this was until 2.0 gave the server three ways to
 # refuse to start: a migration backup it cannot write or verify, a data
 # directory written in a newer wiki format, and the single-instance lock. Each
