@@ -46,10 +46,10 @@ owned() { grep -cx -- "abc:abc $1" "$CHOWNS" || true; }
 rm -rf "$root"; mkdir -p "$root"
 boot
 assert "a first boot succeeds" "$(cat "$work/rc")" "0"
-for d in .claude .codex .agents .config/opencode .local/share/opencode; do
+for d in .claude .codex .agents .config/opencode .local/share/opencode .gemini .config/antigravity; do
     assert "it creates $d" "$([ -d "$root/$d" ] && echo yes || echo no)" "yes"
 done
-for d in .config .config/opencode .local .local/share .local/share/opencode .claude .codex .agents; do
+for d in .config .config/opencode .local .local/share .local/share/opencode .claude .codex .agents .gemini .config/antigravity; do
     assert "$d, created here, is abc's" "$(owned "$root/$d")" "1"
 done
 
