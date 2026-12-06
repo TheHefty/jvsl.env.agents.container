@@ -5,7 +5,8 @@
 # say a link is proposed — `--labels proposed --status deferred --parent` —
 # with both halves every time, and only where the chain can use it:
 #
-#   a story under an agreed epic, its acceptance carrying at least one Scenario;
+#   a story under an agreed epic, its acceptance carrying at least one scenario,
+#   in English or Portuguese (Scenario:, Cenário:, ...);
 #   a task under an agreed story, its acceptance being its done criterion,
 #   which the planning refuses a task without.
 #
@@ -35,7 +36,11 @@ refuse() { echo "refine-propose: \"$title\" was not proposed. $*"; exit 1; }
 if [ "$kind" = task ]; then
     [ -n "$(tr -d '[:space:]' < "$acc")" ] || refuse "A task needs a done criterion, which is what the planning checks before starting it."
 else
-    grep -q 'Scenario' "$acc" || refuse "A story's acceptance is its scenarios, and this one has no Scenario."
+    # A scenario is a Gherkin heading in either documentation language the
+    # image ships, the keywords check-gherkin-steps reads (gh-439, task 5vl.1);
+    # a word in prose is not one.
+    grep -qE '^[[:space:]]*(Scenario|Scenario Outline|Scenario Template|Example|Cenário|Cenario|Esquema do Cenário|Esquema do Cenario|Delineação do Cenário|Delineacao do Cenario|Exemplo)[[:space:]]*:' "$acc" ||
+        refuse "A story's acceptance is its scenarios, and this one has none: write at least one, headed \"Scenario:\" in English or \"Cenário:\" in Portuguese."
     # The story gate's question (story the-trackers-story-gate-asks-about-the-
     # threat-model, gh-362): a new surface, new data, a new role? The answer is
     # one of two lines in the body; anything else is not an answer.
@@ -44,12 +49,14 @@ else
     # And there has to be a threat model to answer against. Found from the
     # project's root, wherever this runs from, in either layout: docs/SRS.md
     # with a "## Security" section, or docs/SRS/ split with one file "# Security".
+    # The heading is the one each shipped SRS template prescribes: Security in
+    # en, Segurança in pt-BR (gh-439); refine-propose.test.sh reads the templates.
     root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
     srs=()
     [ -f "$root/docs/SRS.md" ] && srs+=("$root/docs/SRS.md")
     [ -d "$root/docs/SRS" ] && while IFS= read -r f; do srs+=("$f"); done < <(find "$root/docs/SRS" -name '*.md' -type f)
-    { [ "${#srs[@]}" -gt 0 ] && grep -qE '^#{1,2} Security[[:space:]]*$' "${srs[@]}"; } ||
-        refuse "This project's SRS (docs/SRS.md or docs/SRS/, under $root) has no Security section, so there is no threat model for the story to answer against. Write it first, with the developer, as the SRS template lays it out."
+    { [ "${#srs[@]}" -gt 0 ] && grep -qE '^#{1,2} (Security|Segurança)[[:space:]]*$' "${srs[@]}"; } ||
+        refuse "This project's SRS (docs/SRS.md or docs/SRS/, under $root) has no Security section (\"Security\" in English, \"Segurança\" in Portuguese), so there is no threat model for the story to answer against. Write it first, with the developer, as the SRS template lays it out."
 fi
 
 state="$(export_of | jq -L "$HERE" -r --arg id "$parent" 'include "work"; select(._type == "issue" and .id == $id)

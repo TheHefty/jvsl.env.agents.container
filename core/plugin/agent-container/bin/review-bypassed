@@ -1,12 +1,21 @@
 #!/usr/bin/env bash
 # review-bypassed [<since>]: the body of the review's "Closed without the
 # review" section (debt a-task-can-be-closed-without-the-reviews-acceptance,
-# gh-363, task asi.4). Tasks closed after <since> (ISO-8601, UTC) that carry
-# none of accepted, dropped, proposed or study — the labels a close through the
-# review, a drop, a rejection or a published study leaves. review-settle and
-# review-list both print it, so the two cannot disagree. With no <since>, no
-# earlier review is recorded, and it says so rather than listing every task
-# closed before the review existed. Stories and debts are task asi.2's.
+# gh-363, task asi.4; debt gvf, task gvf.1). The net under what the bd wrapper
+# cannot stop — the real binary called by its path, bd sql, a tracker edited
+# elsewhere: every item closed after <since> (ISO-8601, UTC) past a rule the
+# wrapper enforces —
+#   - a task without accepted, dropped, proposed or study, the labels a close
+#     through the review, a drop, a rejection or a published study leaves;
+#   - a story (feature) or a debt (bug) without verified or proposed;
+#   - an epic with a child that is not done.
+# "Closed" is bd's done category, read from `bd statuses --json` as the
+# wrapper's is_done reads it, so a custom done status is seen; an item there
+# with no closed_at is dated by its last update. When the statuses cannot be
+# read it refuses rather than assume "closed" is the only one.
+# review-settle and review-list both print it, so the two cannot disagree. With
+# no <since>, no earlier review is recorded, and it says so rather than listing
+# every item closed before the review existed.
 set -uo pipefail
 
 since="${1:-}"
@@ -14,16 +23,41 @@ if [ -z "$since" ]; then
     echo "No earlier review is recorded, so nothing is checked this time: the window starts at this review."
     exit 0
 fi
-if [ -n "${TRACKER_EXPORT:-}" ]; then export_of() { cat "$TRACKER_EXPORT"; }; else export_of() { bd export; }; fi
-out="$(export_of | jq -c 'select(._type == "issue")' | jq -sr --arg since "$since" '
+BD="${REVIEW_BD:-bd}"
+err="$(mktemp)"
+trap 'rm -f "$err"' EXIT
+if ! statuses="$("$BD" statuses --json 2>"$err")" \
+    || ! done_names="$(jq -ce '[(.built_in_statuses // [])[], (.custom_statuses // [])[]] | map(select(.category == "done") | .name)' <<<"$statuses" 2>>"$err")"; then
+    echo "review-bypassed: refused: could not read bd's statuses to tell which ones close an item, so nothing is listed. bd said: $(tail -n 1 "$err")" >&2
+    exit 2
+fi
+if [ -n "${TRACKER_EXPORT:-}" ]; then export_of() { cat "$TRACKER_EXPORT"; }; else export_of() { "$BD" export; }; fi
+out="$(export_of | jq -c 'select(._type == "issue")' | jq -sr --arg since "$since" --argjson closing "$done_names" '
     def norm: sub("\\.[0-9]+Z$"; "Z");
-    map(select(.issue_type == "task" and .status == "closed" and .closed_at != null
-               and ((.closed_at | norm) > ($since | norm))
-               and ((.labels // []) | map(select(. == "accepted" or . == "dropped" or . == "proposed" or . == "study")) | length) == 0))
-    | sort_by(.closed_at)
-    | .[]
-    | "- \(.id) \(.title) — closed \(.closed_at | norm) without the review"')" || {
+    def isdone: . as $s | $closing | index($s) != null;
+    def has($ls): (.labels // []) | any(. as $l | $ls | index($l) != null);
+    . as $all
+    | map(. + {when: (.closed_at // .updated_at)})
+    | map(select((.status | isdone) and .when != null and ((.when | norm) > ($since | norm))))
+    | map(. as $i
+        | (if $i.status == "closed" then "" else " (status \($i.status))" end) as $st
+        | if $i.issue_type == "task" then
+              (if $i | has(["accepted", "dropped", "proposed", "study"]) then empty
+               else $i + {rule: "a task closed without the review\($st)", kind: "task"} end)
+          elif $i.issue_type == "feature" or $i.issue_type == "bug" then
+              (if $i | has(["verified", "proposed"]) then empty
+               else $i + {rule: "a \(if $i.issue_type == "bug" then "debt" else "story" end) closed without verified\($st)", kind: "verify"} end)
+          elif $i.issue_type == "epic" then
+              ([$all[] | select(any(.dependencies[]?; .type == "parent-child" and .depends_on_id == $i.id))
+                       | select(.status | isdone | not) | .id] | sort) as $open
+              | (if ($open | length) == 0 then empty
+                 else $i + {rule: "an epic closed with an open child (\($open | join(", ")))\($st)", kind: "epic"} end)
+          else empty end)
+    | sort_by(.when | norm)
+    | (.[] | "- \(.id) \(.title) — closed \(.when | norm): \(.rule)"),
+      (if any(.kind == "task") then "A task: review-accept accepts it on the developer'"'"'s word, review-reopen reopens it with what is missing." else empty end),
+      (if any(.kind == "verify") then "A story or a debt: refine-verify closes it on the developer'"'"'s word once it is verified live; otherwise reopen it with bd reopen." else empty end),
+      (if any(.kind == "epic") then "An epic: reopen it with bd reopen, or finish its open children first." else empty end)')" || {
     echo "review-bypassed: could not read the tracker's export" >&2; exit 2; }
 if [ -z "$out" ]; then echo "None."; exit 0; fi
 printf '%s\n' "$out"
-echo "Each was closed past the review. Show it now: review-accept accepts it on the developer's word, review-reopen reopens it with what is missing."

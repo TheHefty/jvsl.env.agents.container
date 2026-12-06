@@ -37,10 +37,23 @@ trap 'rm -rf "$work"' EXIT
 # for a whole `NAME=value` pair cannot accidentally match across two unrelated
 # arguments.
 mkdir -p "$work/bin"
+#
+# Before it, each wrapper asks `ai-jail ... status --json -- <agent>` whether the
+# project is onboarded (task mfn.1.1). The stub answers that it is, and keeps
+# what was asked in $STATUS_ASKED, one argument per line, so the launch's argv
+# is all that is printed.
 cat > "$work/bin/ai-jail" <<'STUB'
 #!/usr/bin/env bash
+for a in "$@"; do
+    if [ "$a" = status ]; then
+        printf '%s\n' "$@" > "$STATUS_ASKED"
+        echo '{"version":"3.7.1","schema_version":1,"blockers":[]}'
+        exit 0
+    fi
+done
 printf '%s\n' "$@"
 STUB
+export STATUS_ASKED="$work/status"
 chmod +x "$work/bin/ai-jail"
 
 # CLAUDE_JAILED and CODEX_JAILED have to go: set, a wrapper is the recursion
@@ -442,4 +455,65 @@ for agent in claude codex opencode; do
         check "$agent from $dir starts as before" "$rc $(reached_jail)" "0 1"
     done
 done
+# **Each wrapper onboards the project with the arguments it launches with**
+# (task mfn.1.1). Status asked with others would onboard a project with grants
+# other than the launch's, and nothing would say so.
+for agent in claude codex opencode; do
+    launch="$(argv "$agent")"
+    flags="$(printf '%s\n' "$launch" | sed -n "1,/^$agent\$/p" | sed '$d')"
+    check "$agent asks whether the project is onboarded with its launch's arguments" \
+        "$(cat "$work/status")" "$(printf '%s\nstatus\n--json\n--\n%s' "$flags" "$agent")"
+done
+
+# Keep the legacy file in place between calls to exercise the persisted notice.
+legacy="$work/legacy-project"
+mkdir "$legacy"
+printf 'no_gpu=true\n' > "$legacy/.ai-jail"
+migration_notice() (
+    cd "$legacy"
+    argv codex HOME="$fakehome" XDG_CONFIG_HOME="$work/config" XDG_STATE_HOME="$work/state" \
+        > /dev/null 2>"$work/migration-notice"
+    cat "$work/migration-notice"
+)
+first="$(migration_notice)"
+check "the first launch names the policy store and git status" \
+    "$(printf '%s\n' "$first" | count "$work/config/ai-jail") $(printf '%s\n' "$first" | count 'git status')" "1 1"
+check "the next launch in the same project has no move notice" "$(migration_notice)" ""
+
+# Antigravity uses the native harness in ai-jail 3.7.1. Both state roots must
+# already exist, and the sibling of the second one must stay out of the jail.
+agy_home="$work/agy-home"
+mkdir -p "$agy_home/.gemini" "$agy_home/.config/antigravity" "$agy_home/project"
+agy_argv() (
+    cd "$agy_home/project"
+    argv agy HOME="$agy_home" > "$work/agy-argv" 2>"$work/agy-notice"
+)
+if agy_argv; then
+    first_notice="$(cat "$work/agy-notice")"
+    check "agy onboards its native executable" "$(tail -1 "$work/status")" "/usr/bin/agy"
+    check "agy launches the native executable in ai-jail" "$(tail -1 "$work/agy-argv")" "/usr/bin/agy"
+    check "agy disables auto-updates inside the jail" \
+        "$(count '^AGY_CLI_DISABLE_AUTO_UPDATE=true$' < "$work/agy-argv")" "1"
+    check "agy maps only its own directory under .config" \
+        "$(count "^$agy_home/.config/antigravity$" < "$work/agy-argv") $(count "^$agy_home/.config$" < "$work/agy-argv")" "1 0"
+    check "agy shows the first-run account guidance" \
+        "$(printf '%s\n' "$first_notice" | count 'Google account used only for agy')" "1"
+    agy_argv
+    check "agy does not repeat the account guidance" "$(cat "$work/agy-notice")" ""
+    # A provisioned client with a login needs no first-run guidance.
+    rmdir "$agy_home/.config/antigravity/.account-hint-shown"
+    mkdir "$agy_home/.gemini/antigravity-cli"
+    printf '%s\n' 'fixture token' > "$agy_home/.gemini/antigravity-cli/antigravity-oauth-token"
+    agy_argv
+    check "agy skips the account guidance when already signed in" "$(cat "$work/agy-notice")" ""
+    for dir in / "$agy_home" "$work"; do
+        rc=0
+        (cd "$dir"; argv agy HOME="$agy_home") > "$work/agy-refusal" 2>&1 || rc=$?
+        check "agy refuses $dir before launching" \
+            "$rc $(count 'jail-common: refused' < "$work/agy-refusal")" "1 1"
+    done
+else
+    check "agy wrapper starts from a project" "$(cat "$work/agy-notice")" "success"
+fi
+
 exit "$failures"
