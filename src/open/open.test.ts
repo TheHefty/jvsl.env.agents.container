@@ -559,3 +559,28 @@ test('the old launcher keeps its own refusal, which says what it is', () => {
   const cause = refusal({ runningContainers: ['myrepo-app'], containers: containersFrom('myrepo-app\t\tmyrepo-code-server-data'), ownFolders: ['/home/me/code/myrepo'] })
   assert.match(cause, /old launcher/)
 })
+
+test('the manifest controls the GitHub App key mount in the shared configuration', () => {
+  const keyPath = '/home/me/app.pem'
+  const mount = `source=${keyPath},target=/etc/jvsl/github-app/key.pem,type=bind,readonly`
+  const mounts = (manifest: string) => configurationFor({ ...base, manifest }).configuration.mounts
+  assert.ok(mounts(JSON.stringify({ githubApp: { appId: 1, installationId: 2, keyPath } })).includes(mount))
+  assert.ok(!mounts('{}').some((entry) => entry.includes('/etc/jvsl/github-app/')))
+  assert.ok(!mounts(JSON.stringify({ githubApp: { keyPath: '/home/me/app.pem,target=/etc' } }))
+    .some((entry) => entry.includes('/etc/jvsl/github-app/')))
+})
+
+test('pins valid GitHub App IDs in the generated container environment', () => {
+  const configure = (githubApp: unknown) => configurationFor({
+    ...base, manifest: JSON.stringify({ githubApp }),
+  }).configuration
+  const keyPath = '/home/me/app.pem'
+  const configured = configure({ appId: 42, installationId: 17, keyPath })
+  assert.equal(configured.containerEnv.JVSL_GITHUB_APP_ID, '42')
+  assert.equal(configured.containerEnv.JVSL_GITHUB_APP_INSTALLATION_ID, '17')
+  for (const githubApp of [undefined, { appId: 42, installationId: '17', keyPath }, { appId: 0, installationId: 17, keyPath }]) {
+    const configuration = configure(githubApp)
+    assert.ok(!('JVSL_GITHUB_APP_ID' in configuration.containerEnv))
+    assert.ok(!configuration.mounts.some((mount) => mount.includes('/etc/jvsl/github-app/')))
+  }
+})

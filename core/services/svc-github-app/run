@@ -1,0 +1,168 @@
+#!/usr/bin/with-contenv bash
+# shellcheck shell=bash
+set -euo pipefail
+umask 077
+
+app_id="${JVSL_GITHUB_APP_ID:-}"
+installation_id="${JVSL_GITHUB_APP_INSTALLATION_ID:-}"
+# Only the service tests override these paths.
+key="${JVSL_GITHUB_APP_KEY:-/etc/jvsl/github-app/key.pem}"
+out="${JVSL_GITHUB_APP_RUNTIME:-/run/jvsl/github-app}"
+
+say() { printf '[github-app] %s\n' "$*" >&2; }
+park() { say "$1"; exec sleep infinity; }
+[[ -n "$app_id$installation_id" ]] || park 'no GitHub App configured'
+
+install -d -m 0750 -- "$out"
+chgrp abc "$out"
+DECISIONS_LIB="${DECISIONS_LIB:-/usr/local/lib/jvsl/decisions.sh}"
+# shellcheck disable=SC2034 # read by decisions.sh
+DECISIONS_WRITE_AS='s6-setuidgid abc'
+# shellcheck source=../../decisions/decisions.sh
+source "$DECISIONS_LIB"
+
+report_failure() {
+    local message="GitHub App $app_id, installation $installation_id, key $key: $1" tmp
+    [[ ! -f "$out/error" || "$(cat "$out/error")" != "$message" ]] || return 0
+    say "$message"
+    decision svc-github-app "$message"
+    if tmp="$(mktemp "$out/.error.XXXXXX")"; then
+        if ! { printf '%s\n' "$message" > "$tmp" && chgrp abc "$tmp" &&
+            chmod 0640 "$tmp" && mv -Tf -- "$tmp" "$out/error"; }; then
+            unlink "$tmp" 2>/dev/null || true
+            say "could not publish the diagnostic to $out/error"
+        fi
+    fi
+}
+
+if [[ ! "$app_id" =~ ^[1-9][0-9]*$ || ! "$installation_id" =~ ^[1-9][0-9]*$ ]]; then
+    report_failure 'invalid App or installation ID in the generated container configuration'
+    exec sleep infinity
+fi
+for file in token expires_at hosts.yml; do
+    if [[ ! -L "$out/$file" ]]; then
+        ln -s -- "current/$file" "$out/$file"
+    fi
+done
+
+base64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+sign() {
+    local now="$1" header payload signature unsigned
+    header="$(printf '%s' '{"alg":"RS256","typ":"JWT"}' | base64url)" || return 1
+    payload="$(jq -cn --arg iss "$app_id" --argjson iat "$((now - 60))" --argjson exp "$((now + 540))" \
+        '{iss: $iss, iat: $iat, exp: $exp}' | base64url)" || return 1
+    unsigned="$header.$payload"
+    signature="$(printf '%s' "$unsigned" | openssl dgst -sha256 -sign "$key" -passin pass: 2>/dev/null | base64url)" || return 1
+    printf '%s.%s' "$unsigned" "$signature"
+}
+
+# Pass the bearer header through stdin. A JWT in curl's argv could let another
+# container process mint tokens for any installation belonging to the App.
+github() {
+    local method="$1" path="$2" want="$3" jwt="$4" response status message
+    if ! response="$(printf 'Authorization: Bearer %s\n' "$jwt" |
+        curl -q --silent --proto '=https' --connect-timeout 10 --max-time 25 --max-filesize 65536 \
+            --header @- --header 'Accept: application/vnd.github+json' \
+            --header 'X-GitHub-Api-Version: 2026-03-10' --request "$method" \
+            --write-out $'\n%{http_code}' "https://api.github.com$path")"; then
+        report_failure "GitHub request failed for $method $path"
+        return 1
+    fi
+    status="${response##*$'\n'}"
+    if [[ "$status" != "$want" ]]; then
+        message="$(jq -r '.message | strings | gsub("[[:cntrl:]]"; " ")' <<<"${response%$'\n'*}" 2>/dev/null)" || message=''
+        # The API can echo user-controlled text. Keep only a bounded, single
+        # line message, and remove credentials before logging or exposing it.
+        message="${message//"$jwt"/[redacted]}"
+        message="$(sed -E 's/(gh[pousr]_[[:alnum:]_.-]+|github_pat_[[:alnum:]_]+|eyJ[[:alnum:]_-]+\.[[:alnum:]_-]+\.[[:alnum:]_-]+)/[redacted]/g' <<<"$message")"
+        message="${message:0:240}"
+        report_failure "HTTP ${status:0:3}: \"${message:-no GitHub message returned}\""
+        return 1
+    fi
+    printf '%s' "${response%$'\n'*}"
+}
+
+remove_generation() {
+    if [[ "$1" =~ ^\.credentials\.[[:alnum:]]+$ ]]; then
+        rm -rf -- "${out:?}/$1"
+    fi
+}
+
+# Stable public paths all follow the same relative pointer, which switches
+# only after every file of the new generation exists with its final mode.
+publish() {
+    local token="$1" expiry="$2" slug="$3" next previous
+    next="$(mktemp -d "$out/.credentials.XXXXXX")" || return 1
+    previous="$(readlink "$out/current" || true)"
+    if ! (
+        set -e
+        printf '%s\n' "$token" > "$next/token" &&
+        printf '%s\n' "$expiry" > "$next/expires_at" &&
+        printf 'github.com:\n    oauth_token: "%s"\n    user: "%s[bot]"\n    git_protocol: https\n' \
+            "$token" "$slug" > "$next/hosts.yml" &&
+        chgrp abc "$next" "$next/token" "$next/expires_at" "$next/hosts.yml" &&
+        chmod 0640 "$next/token" "$next/expires_at" "$next/hosts.yml" &&
+        chmod 0750 "$next" &&
+        ln -s -- "${next##*/}" "$next/.publish" &&
+        mv -Tf -- "$next/.publish" "$out/current"
+    ); then
+        remove_generation "${next##*/}"
+        return 1
+    fi
+    remove_generation "$previous"
+}
+
+slug=''
+expires=0
+if [[ -f "$out/expires_at" ]]; then
+    expires="$(date -u -d "$(cat "$out/expires_at")" +%s 2>/dev/null)" || expires=0
+fi
+
+renew() {
+    local now="$1" jwt identity response token expiry new_expiry
+    if ! jwt="$(sign "$now")"; then
+        report_failure "could not read or sign with the private key"
+        return 1
+    fi
+    if [[ -z "$slug" ]]; then
+        identity="$(github GET /app 200 "$jwt")" || return 1
+        if ! slug="$(jq -ser --arg id "$app_id" 'select(length == 1) | .[0] |
+            select((.id | tostring) == $id) | .slug | strings | select(test("^[A-Za-z0-9-]+$"))' <<<"$identity" 2>/dev/null)"; then
+            report_failure "GitHub did not identify the configured App $app_id"
+            return 1
+        fi
+    fi
+    response="$(github POST "/app/installations/$installation_id/access_tokens" 201 "$jwt")" || return 1
+    if ! token="$(jq -ser 'select(length == 1) | .[0].token | strings | select(test("^[A-Za-z0-9._-]+$"))' <<<"$response" 2>/dev/null)" ||
+       ! expiry="$(jq -ser 'select(length == 1) | .[0].expires_at | strings | select(test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"))' <<<"$response" 2>/dev/null)" ||
+       ! new_expiry="$(date -u -d "$expiry" +%s 2>/dev/null)" || ((new_expiry <= now + 600)); then
+        report_failure "GitHub returned no usable token and expiry"
+        return 1
+    fi
+    if ! publish "$token" "$expiry" "$slug"; then
+        report_failure "could not publish the credentials to $out"
+        return 1
+    fi
+    expires="$new_expiry"
+    rm -f -- "$out/error"
+    say "installation $installation_id token is available until $expiry"
+}
+
+while true; do
+    now="$(date -u +%s)"
+    if (( expires - now <= 600 )); then
+        if ! renew "$now"; then
+            if (( expires <= now )) && [[ -L "$out/current" ]]; then
+                previous="$(readlink "$out/current")"
+                unlink "$out/current"
+                remove_generation "$previous"
+            fi
+            sleep 60
+            continue
+        fi
+    fi
+    delay=$((expires - $(date -u +%s) - 600))
+    if (( delay < 1 )); then delay=1; fi
+    if (( delay > 60 )); then delay=60; fi
+    sleep "$delay"
+done

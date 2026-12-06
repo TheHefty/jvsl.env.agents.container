@@ -23,6 +23,8 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 USER root
 
+RUN install -d -o root -g root -m 0700 /etc/jvsl/github-app
+
 # 1. System dependencies, Bubblewrap, Socat and Docker tools.
 #
 # **`libssl-dev` is the one of the launcher's five libraries that stayed.** The
@@ -267,7 +269,7 @@ RUN curl -fL --no-progress-meter --proto '=https' --tlsv1.2 --retry 5 --retry-al
 # under ~/.local/share/ai-jail/cache/ — on the /config volume, so the cache
 # survives rebuilds. /usr is read-only inside the jail, so bwrap cannot create
 # a missing mount point there, and the jail died before `claude` opened. Found
-# by the operator on 2026-10-06, the day the pin moved to v2.6.4, after every
+# by the operator on 2026-10-06, after the old pin changed, after every
 # flag the wrappers pass had been checked and nothing had been run.
 #
 # **A widening, decided rather than inherited.** The operator chose to use the
@@ -379,6 +381,10 @@ COPY core/cont-init/46-agent-skills.sh /custom-cont-init.d/46-agent-skills.sh
 # Points the project's git at its .githooks, whose pre-commit holds Markdown
 # under the size limit, when nothing else was chosen (story
 # the-markdown-size-check-runs-on-every-commit-in-a-project).
+COPY core/cont-init/48-github-app.sh /custom-cont-init.d/48-github-app.sh
+COPY core/bin/github-app-gh.sh /usr/local/bin/gh
+RUN chmod +x /custom-cont-init.d/48-github-app.sh /usr/local/bin/gh
+
 COPY core/cont-init/47-git-hooks-path.sh /custom-cont-init.d/47-git-hooks-path.sh
 RUN chmod +x /custom-cont-init.d/45-agent-state-dirs.sh /custom-cont-init.d/46-agent-skills.sh /custom-cont-init.d/47-git-hooks-path.sh
 
@@ -529,12 +535,24 @@ RUN npm install -g @openai/codex
 # 6.0.1 The OpenCode CLI, the third agent, sandboxed by the same wrapper
 # machinery (story opencode-is-installed-and-runs-sandboxed-keeping-its-login).
 # Unpinned for the same reason as the two above, decided by the operator on
-# 2026-10-30. ai-jail 2.6.4 carries an `opencode` preset, and --agent-state maps
+# 2026-10-30. ai-jail carries an `opencode` preset, and --agent-state maps
 # ~/.config/opencode and ~/.local/share/opencode, so nothing about the sandbox
 # was widened. Its login and sessions live under ~/.local/share/opencode, on
 # the persistent volume; core/cont-init/45-agent-state-dirs.sh creates both
 # directories at boot, since ai-jail maps only what already exists.
 RUN npm install -g opencode-ai
+
+# 6.0.2 The Antigravity CLI, `agy` (story agy-is-installed-from-google-s-
+# manifest-and-runs-sandboxed-keeping-its-login, task 6ol.1.2), from Google's
+# manifest for the image's architecture: the archive it names, checked against
+# the sha512 it gives, installed at /usr/bin/agy. No remote script runs, and
+# `agy install`, which edits shell profiles, is not run. Unpinned like the three
+# above; the hash is what fails the build on a replaced asset. The script is
+# copied in, run and removed in one step, so neither it nor the 300 MB archive
+# stays in a layer. Section 7 installs the sandbox wrapper ahead of it on PATH.
+COPY core/build/fetch-agy.sh /tmp/fetch-agy.sh
+RUN bash /tmp/fetch-agy.sh "$(dpkg --print-architecture)" /usr/bin/agy \
+    && rm /tmp/fetch-agy.sh
 
 # 6.1 Keeps the CLI's whole state inside /config/.claude — the directory
 # `start` bind-mounts from the host — instead of only its credentials. By
@@ -574,7 +592,7 @@ ENV CLAUDE_CONFIG_DIR=/config/.claude
 # installs needs it, which the other six did not satisfy — see the epic
 # the-image-stops-being-code-servers in the tracker.
 
-# 7. Installs ai-jail (akitaonrails/ai-jail), which reads the project's .ai-jail
+# 7. Installs ai-jail (akitaonrails/ai-jail), which keeps trusted project policy outside the checkout
 #
 # Pinned to a release, where this step used to fetch `releases/latest`. ai-jail
 # ships security-default migrations in ordinary minor releases — v1.18.0
@@ -588,9 +606,13 @@ ENV CLAUDE_CONFIG_DIR=/config/.claude
 # is a moving target — assets can be replaced without the URL changing. Bump the
 # two together, and read the release notes on the way: this dependency's minor
 # versions are where its threat model changes.
+#
+# v3.7.1 (task mfn.1.1): the asset's .sha256 and the release notes agree on the
+# digest. ai-jail 3 opens an access checklist in a project it has not onboarded,
+# and the wrappers answer it before launching (jail_onboard, core/bin/jail-common.sh).
 RUN curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 15 \
-    https://github.com/akitaonrails/ai-jail/releases/download/v2.6.4/ai-jail-linux-x86_64.tar.gz -o /tmp/ai-jail.tar.gz \
-    && echo "7749b73435686b783567bf0427f7cdf4faf7783ac31b1d590d0454048b243d4b  /tmp/ai-jail.tar.gz" | sha256sum -c - \
+    https://github.com/akitaonrails/ai-jail/releases/download/v3.7.1/ai-jail-linux-x86_64.tar.gz -o /tmp/ai-jail.tar.gz \
+    && echo "acb38f314bb067d18844ce2d3d2f172e67bfe014b7b8a457e38c9a26e020d0ef  /tmp/ai-jail.tar.gz" | sha256sum -c - \
     && tar -xzf /tmp/ai-jail.tar.gz -C /usr/local/bin \
     && rm /tmp/ai-jail.tar.gz \
     && chmod +x /usr/local/bin/ai-jail
@@ -633,7 +655,8 @@ RUN chmod +x /usr/local/bin/check-conventions
 COPY core/bin/claude.sh /usr/local/bin/claude
 COPY core/bin/codex.sh /usr/local/bin/codex
 COPY core/bin/opencode.sh /usr/local/bin/opencode
-RUN chmod +x /usr/local/bin/claude /usr/local/bin/codex /usr/local/bin/opencode
+COPY core/bin/agy.sh /usr/local/bin/agy
+RUN chmod +x /usr/local/bin/claude /usr/local/bin/codex /usr/local/bin/opencode /usr/local/bin/agy
 
 # The plugin the claude wrapper loads with --plugin-dir: the ceremonies of a
 # working day with the agent, each added by its own story, and needs-tracker,
@@ -712,6 +735,13 @@ RUN chmod +x /etc/s6-overlay/s6-rc.d/svc-reaper/run \
 # ~/.vscode-server. Written by rename to /config/.local/state/jvsl/measures/,
 # outside the jail, so the agent reads a file instead of the processes. The
 # .test.sh beside it is not copied. See its run script.
+# The GitHub App signer reads the configured App's private key as root and
+# publishes short-lived installation credentials under /run.
+COPY core/services/svc-github-app/run core/services/svc-github-app/type /etc/s6-overlay/s6-rc.d/svc-github-app/
+COPY core/services/svc-github-app/dependencies.d /etc/s6-overlay/s6-rc.d/svc-github-app/dependencies.d
+RUN chmod +x /etc/s6-overlay/s6-rc.d/svc-github-app/run \
+    && touch /etc/s6-overlay/s6-rc.d/user/contents.d/svc-github-app
+
 COPY core/services/svc-measures/run core/services/svc-measures/type /etc/s6-overlay/s6-rc.d/svc-measures/
 COPY core/services/svc-measures/dependencies.d /etc/s6-overlay/s6-rc.d/svc-measures/dependencies.d
 RUN chmod +x /etc/s6-overlay/s6-rc.d/svc-measures/run \
