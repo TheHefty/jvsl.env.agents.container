@@ -26,6 +26,18 @@ fail() { echo "image.test: FAIL: $*" >&2; exit 1; }
 docker image inspect "$IMAGE" >/dev/null 2>&1 \
     || fail "no such image: $IMAGE (pass it as the first argument, or set CORE_TEST_IMAGE)"
 
+key_dir="$(docker run --rm --entrypoint stat "$IMAGE" -c '%u:%g %a' /etc/jvsl/github-app)"
+[ "$key_dir" = "0:0 700" ] || fail "GitHub App key directory must be root:root 0700, got $key_dir"
+
+# Drive the installed root longrun with the offline fixture and the image's
+# real abc group. No GitHub credentials or network are used.
+github_app_fixture="$(dirname "${BASH_SOURCE[0]}")/services/svc-github-app/run.test.sh"
+docker run --rm -i --network none --entrypoint /bin/bash "$IMAGE" -ec '
+    fixture=$(mktemp /etc/s6-overlay/s6-rc.d/svc-github-app/.run-test.XXXXXX)
+    cat > "$fixture"
+    GITHUB_APP_TEST_REAL_GROUP=1 bash "$fixture"
+' < "$github_app_fixture" || fail "the GitHub App service does not publish credentials readable by abc"
+
 # --- the label, from outside ---------------------------------------------
 
 metadata="$(docker image inspect "$IMAGE" \

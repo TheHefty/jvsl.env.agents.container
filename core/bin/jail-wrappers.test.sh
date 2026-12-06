@@ -300,6 +300,23 @@ for agent in claude codex opencode; do
         "$(argv "$agent" GH_CONFIG_DIR=/nowhere/at/all | count '^/nowhere/at/all$')" "0"
 done
 
+# The App replaces the owner credentials even before the signer publishes.
+app_runtime="$work/github-app"
+owner_gh="$work/owner-gh"
+mkdir "$app_runtime" "$owner_gh"
+for agent in claude codex opencode; do
+    app_argv="$(argv "$agent" "GH_CONFIG_DIR=$owner_gh" JVSL_GITHUB_APP_ID=42 \
+        JVSL_GITHUB_APP_INSTALLATION_ID=17 "JVSL_GITHUB_APP_RUNTIME=$app_runtime")"
+    check "$agent maps the App runtime read-only" \
+        "$(printf '%s\n' "$app_argv" | awk -v path="$app_runtime" '$0 == path { print prev } {prev=$0}')" "--map"
+    check "$agent pins gh to the App config without mapping the owner" \
+        "$(printf '%s\n' "$app_argv" | count "^GH_CONFIG_DIR=$app_runtime$") $(printf '%s\n' "$app_argv" | count "^$owner_gh$")" "1 0"
+    app_argv="$(argv "$agent" "GH_CONFIG_DIR=$owner_gh" JVSL_GITHUB_APP_ID=42 \
+        JVSL_GITHUB_APP_INSTALLATION_ID=17 "JVSL_GITHUB_APP_RUNTIME=$work/missing-app")"
+    check "$agent never falls back to the owner before the runtime directory exists" \
+        "$(printf '%s\n' "$app_argv" | count "^GH_CONFIG_DIR=$work/missing-app$") $(printf '%s\n' "$app_argv" | count "^$owner_gh$")" "1 0"
+done
+
 # **TZ, so the agent tells the developer's time** (story
 # the-container-and-the-sandbox-use-the-hosts-timezone). The extension writes
 # the host's timezone into the container's TZ; --clearenv would drop it, and the

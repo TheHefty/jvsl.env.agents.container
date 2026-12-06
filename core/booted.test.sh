@@ -87,7 +87,10 @@ wait_for_boot() {
 # container configuration does not pass this option, so on such a host the
 # agent's sandbox may not open at all — recorded in
 # the debt `the-sandbox-under-apparmor` in the tracker rather than decided here.
+printf '%s\n' 'github-app-key-fixture' > "$WORK/key.pem"
+chmod 0644 "$WORK/key.pem"
 docker run -d --name "$NAME" \
+    --mount "type=bind,source=$WORK/key.pem,target=/etc/jvsl/github-app/key.pem,readonly" \
     --cap-add=SYS_ADMIN \
     --security-opt seccomp=unconfined \
     --security-opt systempaths=unconfined \
@@ -98,6 +101,13 @@ docker run -d --name "$NAME" \
 a containerUser, this is how that looks: s6-overlay needs to start as root"
 
 wait_for_boot 1
+
+key=/etc/jvsl/github-app/key.pem
+[ "$(docker exec -u root "$NAME" cat "$key")" = github-app-key-fixture ] \
+    || fail "root could not read the GitHub App key fixture"
+if docker exec -u "$USER_NAME" "$NAME" test -r "$key"; then
+    fail "$USER_NAME can read the GitHub App key outside the jail"
+fi
 
 # --- the shell survived the boot --------------------------------------------
 
@@ -451,6 +461,41 @@ if docker exec "$NAME" sh -c 'command -v ai-jail >/dev/null && command -v claude
         source /usr/local/lib/jail-common.sh
         jail_onboard bash "${JAIL_COMMON_ARGS[@]}"
         ai-jail "${JAIL_COMMON_ARGS[@]}" bash -c "$1"' _ "$1"; }
+
+    jail_run 'test ! -r /etc/jvsl/github-app/key.pem' \
+        || fail "could not establish that the GitHub App key is unreadable inside the jail"
+
+    # Use disposable files in the actual owner and App locations. No network
+    # account is needed: the HTTP probe is forced to an unreachable local
+    # proxy, and auth status still names the configured account on failure.
+    docker exec -u "$USER_NAME" "$NAME" bash -ec '
+        mkdir -p /config/.config/gh
+        printf "owner fixture\n" > /config/.config/gh/hosts.yml
+    '
+    docker exec "$NAME" bash -ec '
+        install -d -g abc -m 0750 /run/jvsl/github-app
+        printf "github.com:\n    user: fixture-app[bot]\n    oauth_token: ghs_fixture\n    git_protocol: https\n" > /run/jvsl/github-app/hosts.yml
+        chgrp abc /run/jvsl/github-app/hosts.yml
+        chmod 0640 /run/jvsl/github-app/hosts.yml
+    '
+    docker exec -u "$USER_NAME" -e HOME=/config -e JVSL_GITHUB_APP_ID=42 \
+        -e JVSL_GITHUB_APP_INSTALLATION_ID=17 -w "$JAIL_PROJECT" "$NAME" bash -ec '
+        source /usr/local/lib/jail-common.sh
+        jail_onboard bash "${JAIL_COMMON_ARGS[@]}"
+        ai-jail "${JAIL_COMMON_ARGS[@]}" bash -ec "$1"
+    ' _ '
+        test "$GH_CONFIG_DIR" = /run/jvsl/github-app
+        test ! -r /config/.config/gh/hosts.yml
+        test "$(gh auth token --hostname github.com)" = ghs_fixture
+        status="$(HTTPS_PROXY=http://127.0.0.1:1 NO_PROXY= gh auth status --hostname github.com 2>&1 || true)"
+        grep -Fq "fixture-app[bot]" <<< "$status"
+        credential="$(printf "protocol=https\nhost=github.com\n\n" | GIT_TERMINAL_PROMPT=0 git credential fill)"
+        grep -Fxq "password=ghs_fixture" <<< "$credential"
+        if touch "$GH_CONFIG_DIR/.write-check" 2>/dev/null; then exit 1; fi
+    ' || fail "the App must supply gh and git credentials through a read-only map without exposing the owner login"
+    docker exec "$NAME" unlink /config/.config/gh/hosts.yml
+    docker exec "$NAME" unlink /run/jvsl/github-app/hosts.yml
+    echo "booted.test: gh names the App and git uses its token; the owner credentials stay outside the jail"
 
     # Start with a real socket node and a visible file to make both checks
     # distinguish restrictions from a fixture that was absent all along.

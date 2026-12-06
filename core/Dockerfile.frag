@@ -23,6 +23,8 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 USER root
 
+RUN install -d -o root -g root -m 0700 /etc/jvsl/github-app
+
 # 1. System dependencies, Bubblewrap, Socat and Docker tools.
 #
 # **`libssl-dev` is the one of the launcher's five libraries that stayed.** The
@@ -379,6 +381,10 @@ COPY core/cont-init/46-agent-skills.sh /custom-cont-init.d/46-agent-skills.sh
 # Points the project's git at its .githooks, whose pre-commit holds Markdown
 # under the size limit, when nothing else was chosen (story
 # the-markdown-size-check-runs-on-every-commit-in-a-project).
+COPY core/cont-init/48-github-app.sh /custom-cont-init.d/48-github-app.sh
+COPY core/bin/github-app-gh.sh /usr/local/bin/gh
+RUN chmod +x /custom-cont-init.d/48-github-app.sh /usr/local/bin/gh
+
 COPY core/cont-init/47-git-hooks-path.sh /custom-cont-init.d/47-git-hooks-path.sh
 RUN chmod +x /custom-cont-init.d/45-agent-state-dirs.sh /custom-cont-init.d/46-agent-skills.sh /custom-cont-init.d/47-git-hooks-path.sh
 
@@ -720,6 +726,13 @@ RUN chmod +x /etc/s6-overlay/s6-rc.d/svc-reaper/run \
 # ~/.vscode-server. Written by rename to /config/.local/state/jvsl/measures/,
 # outside the jail, so the agent reads a file instead of the processes. The
 # .test.sh beside it is not copied. See its run script.
+# The GitHub App signer reads the configured App's private key as root and
+# publishes short-lived installation credentials under /run.
+COPY core/services/svc-github-app/run core/services/svc-github-app/type /etc/s6-overlay/s6-rc.d/svc-github-app/
+COPY core/services/svc-github-app/dependencies.d /etc/s6-overlay/s6-rc.d/svc-github-app/dependencies.d
+RUN chmod +x /etc/s6-overlay/s6-rc.d/svc-github-app/run \
+    && touch /etc/s6-overlay/s6-rc.d/user/contents.d/svc-github-app
+
 COPY core/services/svc-measures/run core/services/svc-measures/type /etc/s6-overlay/s6-rc.d/svc-measures/
 COPY core/services/svc-measures/dependencies.d /etc/s6-overlay/s6-rc.d/svc-measures/dependencies.d
 RUN chmod +x /etc/s6-overlay/s6-rc.d/svc-measures/run \
