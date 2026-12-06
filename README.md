@@ -14,13 +14,13 @@ extension, so a project carries no template, no submodule and no setup script.
 - **The editor stays on the host.** Only the toolchains, the agents and a nested Docker daemon run
   inside the container, under its CPU and memory limits. The editor is never starved by a build it
   is displaying.
-- **Agents run sandboxed by default.** Claude Code, the OpenAI Codex CLI and OpenCode start inside
-  [`ai-jail`](https://github.com/akitaonrails/ai-jail), which confines them to the workspace.
+- **Agents run sandboxed by default.** Claude Code, the OpenAI Codex CLI, OpenCode and Antigravity
+  start inside [`ai-jail`](https://github.com/akitaonrails/ai-jail), which confines them to the workspace.
 - **One project, one container.** Each project declares its stacks, versions and resource limits in
   a small manifest at its root, and gets its own image and its own Docker daemon. Claude Code's
   sign-in and settings come from the host's `~/.claude` (the distro user's, for a project in WSL),
-  so they are set up once, not per project. Codex's and OpenCode's logins live on the project's own
-  `/config` volume instead, so each project signs in to them once and keeps it across rebuilds.
+  so they are set up once, not per project. Codex, OpenCode and Antigravity keep their login state on the
+  project's own `/config` volume.
 
 ## Requirements
 
@@ -45,9 +45,66 @@ code --install-extension jvsl-env-agents-container.vsix
 
 CI also publishes the package as a build artifact named `vsix` on every run that changes code.
 
-## Getting started
+## How to use the extension
 
-Open the Command Palette and run one of:
+### Create or open a project
+
+Start in VS Code on the **host**, with Docker running. Open the Command Palette or the
+**Agent Container** view in the Explorer.
+
+```mermaid
+flowchart TD
+    Start["Open VS Code on the host"] --> Choice{"Do you already have a project?"}
+    Choice -->|No| Create["Agent Container: Create a Project…"]
+    Choice -->|Yes| Open["Agent Container: Open a Project…"]
+    Create --> Setup["Choose a folder, stacks, versions and limits"]
+    Open --> Manifest{"Does the folder have a manifest?"}
+    Manifest -->|No| Setup
+    Manifest -->|Yes| Prepare["Use the saved project configuration"]
+    Setup --> Prepare
+    Prepare --> Image["Use the existing image or build the required image"]
+    Image --> Reopen["Reopen the project with Dev Containers"]
+    Reopen --> Work["Work in the editor and run agents in the container terminal"]
+```
+
+Once the window is connected, open a terminal to run your project's tools or an agent:
+`claude`, `codex`, `opencode` or `agy`. On the first Antigravity launch, follow its
+sign-in prompt using a Google account dedicated to `agy`.
+
+### Where things run
+
+The extension prepares the container from the host. VS Code stays on the host while the
+project's tools and agents run inside the container.
+
+```mermaid
+flowchart LR
+    subgraph Host["Host"]
+        Editor["VS Code"] --> Extension["Agent Container extension"]
+        Manifest["Project manifest"] --> Extension
+    end
+    subgraph Container["Project container"]
+        Workspace["Mounted project workspace"]
+        Terminal["Project terminal"] --> Jail["AI Jail"]
+        Jail --> Agents["Claude Code, Codex, OpenCode, Antigravity"]
+        Agents --> Workspace
+        Volume["Persistent /config volume"]
+        Agents --> Volume
+    end
+    Extension --> Docker["Docker builds the project image"]
+    Docker --> Container
+    Editor -->|Dev Containers| Workspace
+```
+
+### Change an existing project
+
+1. From the host, run **Agent Container: Configure Stacks and Limits** for the project.
+2. Update the stacks, versions or limits. The command saves your choices in the [project
+   manifest](#the-project-manifest) and regenerates the extension's container configuration
+   when applicable.
+3. Run **Dev Containers: Rebuild Container** to apply the changes to a running project. Use
+   **Agent Container: Build the Image** when you only want to build the image without reopening VS Code.
+
+### Command reference
 
 | Command | What it does |
 |---|---|
@@ -111,10 +168,10 @@ every project.
 
 | | |
 |---|---|
-| **Agents** | Claude Code, the OpenAI Codex CLI and OpenCode, each started through `ai-jail` |
+| **Agents** | Claude Code, the OpenAI Codex CLI, OpenCode and Google Antigravity (`agy`), each started through `ai-jail` |
 | **Toolchain base** | Debian trixie, Git with LFS, the GitHub CLI, Node.js and Rust |
 | **Containers** | A nested, rootless Docker daemon, so builds never reach the host's Docker socket |
-| **Long-term memory** | [`ai-memory`](https://github.com/akitaonrails/ai-memory), enabled per project by an `.ai-memory.toml` file |
+| **Long-term memory** | [`ai-memory`](https://github.com/akitaonrails/ai-memory), enabled per project by an `.ai-memory.toml` file. Its loopback MCP server requires a bearer token. The image backs up an existing store before a newer binary opens it |
 | **Work tracker** | [`beads`](https://github.com/steveyegge/beads), enabled per project with `"beads": true` in the manifest |
 | **Reaper** | A service that every five minutes removes what dead runs left behind, each kind of leftover being an executable in `/usr/local/lib/jvsl/reapers.d`. Every image has one for what a dead browser-test run leaves (Chrome, chromedriver, the runner, Vite, and unused profiles in `/tmp`), and the java stack adds two: Testcontainers containers that no live JVM could still own, and Kotlin daemons or Java language servers whose owner is gone. Every removal is one line in `docker logs` and in `/config/.local/state/jvsl/decisions.log`, the log the boot hooks write their decisions to as well; `jvsl-decisions`, in a terminal of the container, shows it grouped by boot, the newest first. Switched off per project with `"reaper": false` in the manifest |
 | **Editor measures** | A service that publishes, for the agent to read without seeing a process, the resident memory of the Java language server, the Gradle daemon and the VS Code server with only each JVM's `-X`/`-XX` arguments (every 30 seconds), and the size of `~/.gradle`, `~/.vscode-server` and their first-level folders (every ten minutes), to `/config/.local/state/jvsl/measures/editor.json`, a folder the agents' sandbox maps read-only and nothing else beside it |
@@ -122,7 +179,21 @@ every project.
 
 Tools downloaded from release pages (`ai-jail`, `ai-memory`, `beads` and `shellcheck`) are pinned to
 a version and verified against a checksum. The agent CLIs are deliberately unpinned and install their latest
-release on each build.
+release on each build. For Antigravity, the build uses the version Google names in its platform
+manifest and checks the archive against the manifest’s SHA-512 digest. The `agy` wrapper
+disables automatic updates inside the container.
+
+## Use a GitHub App for a project
+
+In **Agent Container: Configure**, choose to act as a GitHub App and enter the App ID,
+installation ID and absolute path to the private PEM file on the host. Rebuild the container
+to apply the configuration. Keep the key outside the project workspace. The manifest stores
+the path and IDs, and the installation determines which repositories and permissions the
+token can access.
+
+The container's signer renews the installation token. Inside the jail, `gh` and Git
+use that token. Projects without an App keep the existing GitHub CLI login and record
+that choice in `jvsl-decisions`. The same command shows why token issuance failed.
 
 ## Security model
 
@@ -137,10 +208,13 @@ release on each build.
   agent and an X11 socket when it attaches, and no setting disables that; the agents' sandbox keeps
   both out of the agents' reach, but other processes in the container can see them.
 - **Workspace Trust stays on.** The extension never disables it.
-- **The agents' sandbox can be tightened by a project, never widened.** A project's `.ai-jail` file
-  may restrict it further. Anything that grants more is decided in the image.
-- **Credentials reach an agent as files, never as environment variables.** A variable passed into
-  the sandbox would be readable from the process table by anything else in the container.
+- **The agents' sandbox can be tightened by a project, never widened.** AI Jail 3 migrates a legacy project
+  `.ai-jail` file into its external policy store, keeping restrictions and dropping access requests.
+  A tracked file’s removal appears in `git status`.
+- **GitHub credentials reach the jail through a read-only configuration directory.** In App
+  mode, only the installation token reaches that directory. The signer holds the private key
+  outside the jail. The ai-memory token is read from a file; Codex receives it in its environment
+  through ai-jail 3, which keeps the value off the launcher’s command line.
 
 ## Development
 
@@ -162,6 +236,7 @@ and runs that stack's own checks inside it.
 ## Documentation
 
 - [`docs/CHARTER.md`](docs/CHARTER.md): what the project is for and what it deliberately does not do
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): how the GitHub App and ai-memory credentials are handled
 - [`docs/SRS/`](docs/SRS/): requirements, epics and stories
 - [`docs/agent/`](docs/agent/): how work is done here, and in every project that uses the image
 

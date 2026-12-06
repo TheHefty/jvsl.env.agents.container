@@ -33,22 +33,20 @@ Each of these is a thing a reader might reasonably assume, and none of them is t
 
 - **It collects nothing and sends nothing anywhere.** No telemetry, no analytics, no crash
   reporting. Adding any would be a change to the project's charter rather than a feature.
-- **It handles no credentials.** It never reads, writes, forwards or logs a token, and the image it
-  builds is built on the rule that a credential reaches an agent as a *file* and never as a
-  variable — a variable is re-expanded onto the sandbox launcher's command line, where `ps` reads it
-  from anywhere else in the container.
-- **It forwards no agent sockets.** No ssh-agent, no gpg-agent, no X11, no host git credential
-  helper, no host gitconfig. The generated configuration contains three mounts and two environment
-  variables in total, and none of them is any of those.
+- **GitHub App credentials are opt-in.** Configure reads the selected PEM file to validate its
+  format. The manifest stores the path and IDs. The container mounts the key read-only behind a
+  directory accessible to root. The root signer requests an installation token, and the jail
+  receives only its read-only GitHub CLI configuration in App mode. Without an App, the jail
+  keeps the developer’s existing GitHub CLI configuration.
+- **The extension does not forward host agent sockets or Git configuration.** VS Code can
+  forward GPG and X11 sockets when it attaches; the agent wrappers keep those out of the jail.
 
-  **Nothing asserts it, and that is a gap rather than a detail.** The failure is silent — a
-  forwarded helper does not error, it makes a `push` authenticate as somebody else — so "there is
-  nothing there to forward" is true by reading the code today and by nothing tomorrow. Writing this
-  document is what found it.
 - **It does not disable Workspace Trust**, and the image's `devcontainer.metadata` label may not
   carry a setting that would. A test holds that true.
-- **It does not publish a port.** There is no editor in the container and no HTTP server; the
-  arrangement this replaced served one on loopback without authentication.
+- **It does not publish a port.** There is no editor in the container. If enabled, ai-memory
+  serves MCP on container loopback and requires a bearer token. Codex receives the token by
+  environment variable name through ai-jail 3, which passes bwrap options through a file
+  descriptor. The token value stays off the launcher's command line.
 
 ### The mount over `~/.claude/rules`, which is the one to look at
 
@@ -80,10 +78,9 @@ Everything above is in the repository rather than only in this file:
 - `src/build/devcontainer.ts` — what the generated configuration contains, and its tests
 - `src/open/open.ts` — every refusal, as a pure function over what the host looks like
 - `src/configure/instructions.ts` — the rule that a file this extension did not write is somebody's work
-- `core/Dockerfile.frag` — what is installed. **Every third-party download is verified**: its
-  five fetched artifacts (ai-jail, ai-memory, beads, shellcheck and rustup-init) against a pinned
-  sha256, and the apt keys for Nodesource and the GitHub CLI are carried in the repository
-  (`core/nodesource.asc`, `core/githubcli-archive-keyring.asc`) rather than downloaded.
+- `core/Dockerfile.frag` — pinned downloads such as ai-jail and ai-memory are verified against
+  their SHA-256 digests. The Antigravity archive is checked against the SHA-512 digest in Google’s
+  platform manifest. The NodeSource and GitHub CLI apt keys are carried in the repository.
   `scripts/no-fetch-runs-unverified.test.sh` refuses a download piped into a shell or tar, a
   `git clone`, and a download into an apt keyring. The exception is the three agent CLIs, installed
   from npm deliberately unpinned; the reason and its cost are in the comment above their install in
