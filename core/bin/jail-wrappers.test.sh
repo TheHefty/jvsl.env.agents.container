@@ -51,6 +51,9 @@ for a in "$@"; do
         exit 0
     fi
 done
+if [ -n "${AI_MEMORY_TEST_ENV_FILE:-}" ]; then
+    printf '%s\n' "${AI_MEMORY_AUTH_TOKEN:-}" > "$AI_MEMORY_TEST_ENV_FILE"
+fi
 printf '%s\n' "$@"
 STUB
 export STATUS_ASKED="$work/status"
@@ -515,5 +518,18 @@ if agy_argv; then
 else
     check "agy wrapper starts from a project" "$(cat "$work/agy-notice")" "success"
 fi
+
+memory="$work/ai-memory"
+mkdir -p "$memory/auth-tokens"
+printf '%s\n' 'fixture_memory_secret' > "$memory/auth-tokens/default"
+memory_args="$(argv codex "AI_MEMORY_DATA_DIR=$memory" AI_MEMORY_AUTH_TOKEN=caller_secret "AI_MEMORY_TEST_ENV_FILE=$work/memory-env")"
+check "Codex reads the token from the configured store" "$(cat "$work/memory-env")" "fixture_memory_secret"
+check "Codex passes the memory token name" "$(count '^AI_MEMORY_AUTH_TOKEN$' <<<"$memory_args")" "1"
+check "no token value reaches Codex's jail argv" "$(count 'fixture_memory_secret\|caller_secret' <<<"$memory_args")" "0"
+rm "$memory/auth-tokens/default"
+memory_args="$(argv codex "AI_MEMORY_DATA_DIR=$memory" AI_MEMORY_AUTH_TOKEN=caller_secret "AI_MEMORY_TEST_ENV_FILE=$work/memory-env")"
+check "Codex ignores a caller-provided token before the file exists" "$(cat "$work/memory-env")" ""
+check "Codex started before the token exists passes no memory credential" \
+    "$(count 'AI_MEMORY_AUTH_TOKEN\|caller_secret' <<<"$memory_args")" "0"
 
 exit "$failures"
