@@ -371,12 +371,13 @@ test('the same host gives the same configuration, byte for byte, so opening agai
 // output for an input that reaches every branch — devices, Gradle, the timezone
 // — with the version pinned. Change the output and this fails until the
 // generation is raised and the new fingerprint recorded with it.
-const RECORDED = { generation: 5, sha256: '102d5c9a397e82c9afcf8ed635426e6a516d446a1136126888616e841ca42d38' }
+const RECORDED = { generation: 6, sha256: '71a85dfd757e0308587118bd34c9579773cf776750fc107035858b1f8eb91236' }
 
 test('the generator cannot change its output without raising the generation', () => {
   const everyBranch = buildConfiguration({
     ...input,
     extensionVersion: 'pinned',
+    githubApp: { appId: 42, installationId: 17, keyPath: '/keys/app.pem' },
     facts: { cpuCount: 16, devicesPresent: ['/dev/fuse', '/dev/kvm'], devicesAbsent: ['/dev/net/tun'], timeZone: 'America/Sao_Paulo' },
     gradleVersion: '8.10',
   })
@@ -474,7 +475,7 @@ test('binds only the configured GitHub App key, read-only', () => {
   const target = 'target=/etc/jvsl/github-app/key.pem'
   assert.deepEqual(buildConfiguration(input).mounts.filter((mount) => mount.includes(target)), [])
   assert.deepEqual(
-    buildConfiguration({ ...input, githubAppKeyPath: keyPath }).mounts.filter((mount) => mount.includes(target)),
+    buildConfiguration({ ...input, githubApp: { appId: 1, installationId: 2, keyPath } }).mounts.filter((mount) => mount.includes(target)),
     [`source=${keyPath},${target},type=bind,readonly`],
   )
 })

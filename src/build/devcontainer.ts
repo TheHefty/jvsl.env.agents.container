@@ -1,3 +1,4 @@
+import type { GithubApp } from '../configure/github-app.ts'
 import { basename } from 'node:path'
 import { randomUUID } from 'node:crypto'
 
@@ -36,7 +37,7 @@ export const GENERATED_BY = 'x-jvsl-generated'
  * The same on every open, so it moves the configuration's hash only when the
  * output really changed.
  */
-export const CONFIG_GENERATION = 5
+export const CONFIG_GENERATION = 6
 
 export interface Configuration {
   name: string
@@ -65,7 +66,7 @@ export interface BuildInput {
   gradleVersion?: string | null
   /** The manifest's id, from projectId: absent keeps the folder-named image and volume. */
   id?: string
-  githubAppKeyPath?: string
+  githubApp?: GithubApp
 }
 
 export interface ProjectNames {
@@ -197,8 +198,8 @@ export function buildConfiguration(input: BuildInput): Configuration {
     workspaceMount: `source=${projectRoot},target=/config/workspace,type=bind`,
     workspaceFolder: '/config/workspace',
     mounts: [
-      ...(input.githubAppKeyPath ? [
-        `source=${dockerPath(input.githubAppKeyPath)},target=/etc/jvsl/github-app/key.pem,type=bind,readonly`,
+      ...(input.githubApp ? [
+        `source=${dockerPath(input.githubApp.keyPath)},target=/etc/jvsl/github-app/key.pem,type=bind,readonly`,
       ] : []),
       `source=${names.volume},target=/config,type=volume`,
       `source=${homeDir}/.claude,target=/config/.claude,type=bind`,
@@ -234,7 +235,7 @@ export function buildConfiguration(input: BuildInput): Configuration {
     // permitted, deliberately").
     capAdd: ['SYS_ADMIN'],
     securityOpt: ['seccomp=unconfined', 'systempaths=unconfined'],
-    // **PUID and PGID only.** `PASSWORD: ''` lived here so that code-server
+    // **PUID and PGID are the image defaults.** `PASSWORD: ''` lived here so that code-server
     // would not demand a password, and template 5.0.0 removed the editor from
     // the image. These two are the base image's `init-adduser`, which is what
     // makes a bind-mounted write land as the person rather than as uid 911 —
@@ -245,7 +246,17 @@ export function buildConfiguration(input: BuildInput): Configuration {
     // only UTC, and the developer's day — the ceremonies' "today", a commit's
     // offset — is theirs. Absent rather than empty when unknown: an empty TZ is
     // UTC to glibc, and a key that comes and goes is a hash that moves.
-    containerEnv: { PUID: '1000', PGID: '1000', ...(facts.timeZone ? { TZ: facts.timeZone } : {}) },
+    containerEnv: {
+      PUID: '1000',
+      PGID: '1000',
+      ...(facts.timeZone ? { TZ: facts.timeZone } : {}),
+      // The signer gets its identifiers here, alongside the fixed key mount.
+      // A running project's writable manifest cannot retarget the signer.
+      ...(input.githubApp ? {
+        JVSL_GITHUB_APP_ID: String(input.githubApp.appId),
+        JVSL_GITHUB_APP_INSTALLATION_ID: String(input.githubApp.installationId),
+      } : {}),
+    },
     // **The image's own command has to run.** For an image-based configuration
     // the tooling otherwise replaces it with `while sleep 1000; do :; done`,
     // and this image's command is s6-overlay — which is what starts the nested

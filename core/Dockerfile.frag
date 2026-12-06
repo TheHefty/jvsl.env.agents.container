@@ -705,6 +705,13 @@ RUN chmod +x /etc/s6-overlay/s6-rc.d/svc-reaper/run \
 # ~/.vscode-server. Written by rename to /config/.local/state/jvsl/measures/,
 # outside the jail, so the agent reads a file instead of the processes. The
 # .test.sh beside it is not copied. See its run script.
+# The GitHub App signer reads the configured App's private key as root and
+# publishes short-lived installation credentials under /run.
+COPY core/services/svc-github-app/run core/services/svc-github-app/type /etc/s6-overlay/s6-rc.d/svc-github-app/
+COPY core/services/svc-github-app/dependencies.d /etc/s6-overlay/s6-rc.d/svc-github-app/dependencies.d
+RUN chmod +x /etc/s6-overlay/s6-rc.d/svc-github-app/run \
+    && touch /etc/s6-overlay/s6-rc.d/user/contents.d/svc-github-app
+
 COPY core/services/svc-measures/run core/services/svc-measures/type /etc/s6-overlay/s6-rc.d/svc-measures/
 COPY core/services/svc-measures/dependencies.d /etc/s6-overlay/s6-rc.d/svc-measures/dependencies.d
 RUN chmod +x /etc/s6-overlay/s6-rc.d/svc-measures/run \
