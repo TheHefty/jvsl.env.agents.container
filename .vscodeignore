@@ -61,6 +61,8 @@ docs/screenshots/**
 docs/**/*.test.sh
 src/**
 tools/**
+# The icon's source: icon.png is rendered from it by tools/icon.ts, and only the PNG ships.
+icon.svg
 node_modules/**
 dist/**/*.map
 
