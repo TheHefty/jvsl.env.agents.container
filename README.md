@@ -223,6 +223,10 @@ The container's signer renews the installation token. Inside the jail, `gh` and 
 use that token. Projects without an App keep the existing GitHub CLI login and record
 that choice in `jvsl-decisions`. The same command shows why token issuance failed.
 
+To stop using the App, run **Configure** again and answer **Remove it: act as me again**. The
+manifest drops the App, and after the rebuild the agent acts on GitHub as you. The key file on
+the host is left where it is, and Configure says where, so deleting it is up to you.
+
 ## Security model
 
 - **The jail confines the filesystem against an agent that does not use Docker; the boundary that

@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { checkKey, validateId, type GithubApp } from './github-app.ts'
+import { checkKey, githubAppChoices, githubAppIntent, readGithubApp, removedAppNotice, validateId, type GithubApp } from './github-app.ts'
 import { nextManifest, type Answers } from './questions.ts'
 
 /**
@@ -128,4 +128,63 @@ test('3: a no keeps an App already named, as it was', () => {
   const before = `${JSON.stringify(current, null, 2)}\n`
   const after = `${JSON.stringify(nextManifest(JSON.parse(before) as Record<string, unknown>, { ...base }, STACKS), null, 2)}\n`
   assert.equal(after, before)
+})
+
+// --- debt hjx: Configure could name an App but never remove one -------------
+//
+// A developer who uninstalled the App, or wants the agent back as the owner,
+// had to edit the manifest by hand; every rebuild until then bound the key.
+// The ways removing fails worst:
+//
+//   1. "remove" leaves githubApp in the manifest, carried over from what it
+//      had, and the next container binds the key as before;
+//   2. removing touches the developer's key file on the host;
+//   3. Escape, or keeping the App as it is, removes it.
+
+test('hjx 1: answering remove writes a manifest the next container reads no App from', () => {
+  const current = { java: '21', limits: { memory: '6g' }, githubApp: { appId: 1, installationId: 2, keyPath: '/keys/app.pem' } }
+  const written = `${JSON.stringify(nextManifest(current, { ...base, githubApp: null }, STACKS), null, 2)}\n`
+  assert.equal(written.includes('githubApp'), false, written)
+  // What Open hands the configuration, which binds a key only for an App.
+  assert.equal(readGithubApp(written), undefined)
+  assert.notEqual(readGithubApp(JSON.stringify(current)), undefined)
+})
+
+test('hjx 1: everything else in the manifest stays as it was', () => {
+  const current = { id: '0a1b2c3d', java: '21', limits: { memory: '6g' }, beads: true, githubApp: { appId: 1, installationId: 2, keyPath: '/keys/app.pem' } }
+  const next = nextManifest(current, { stacks: { java: '21' }, limits: { memory: '6g' }, beads: true, githubApp: null }, STACKS)
+  const rest: Record<string, unknown> = { ...current }
+  delete rest.githubApp
+  assert.deepEqual(next, rest)
+})
+
+test('hjx 2: removing leaves the key file on the host as it was, and says where it is', () => {
+  const keyPath = keyFile()
+  const before = statSync(keyPath)
+  const current = { java: '21', limits: { memory: '6g' }, githubApp: { appId: 1, installationId: 2, keyPath } }
+  nextManifest(current, { ...base, githubApp: null }, STACKS)
+  const notice = removedAppNotice(current)
+  assert.equal(readFileSync(keyPath, 'utf8'), PEM)
+  assert.equal(statSync(keyPath).mtimeMs, before.mtimeMs)
+  assert.ok(notice?.includes(keyPath), notice)
+  assert.match(notice ?? '', /owner/)
+  assert.equal(removedAppNotice({ java: '21' }), undefined)
+})
+
+test('hjx 3: remove is offered only for an App already named, and never first', () => {
+  const named = githubAppChoices(true)
+  assert.equal(named[0], 'Yes (as it is)')
+  assert.equal(named.filter((choice) => githubAppIntent(choice) === 'remove').length, 1)
+  assert.equal(githubAppChoices(false).some((choice) => githubAppIntent(choice) === 'remove'), false)
+})
+
+test('hjx 3: Escape abandons, and keeping or a no never removes', () => {
+  assert.equal(githubAppIntent(undefined), undefined)
+  assert.equal(githubAppIntent('Yes (as it is)'), 'keep')
+  assert.equal(githubAppIntent('No (as it is)'), 'keep')
+  assert.equal(githubAppIntent('Name another App'), 'name')
+  assert.equal(githubAppIntent('Yes'), 'name')
+  // An App kept is carried over, not dropped.
+  const current = { java: '21', limits: { memory: '6g' }, githubApp: { appId: 1, installationId: 2, keyPath: '/keys/app.pem' } }
+  assert.deepEqual(nextManifest(current, { ...base }, STACKS).githubApp, current.githubApp)
 })

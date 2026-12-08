@@ -18,7 +18,7 @@ import {
   persistJournalRepository,
   readJournalRepository,
 } from './journal.ts'
-import { checkKey, validateId, type GithubApp } from './github-app.ts'
+import { checkKey, githubAppChoices, githubAppIntent, removedAppNotice, validateId, type GithubApp } from './github-app.ts'
 import { applySwitches, MEMORY_MARKER } from './switches.ts'
 import { findGradleBuildsFor } from '../build/gradle.ts'
 import { filesFor } from '../host/files.ts'
@@ -163,6 +163,13 @@ export async function configure(
     `  stacks before: ${selectedNow.join(' ') || '(none)'}`,
     `  stacks after:  ${picked.join(' ') || '(none)'}`,
   ])
+  if (answers.githubApp === null) {
+    const notice = removedAppNotice(current)
+    if (notice !== undefined) {
+      write([`configure: ${notice}`])
+      void vscode.window.showInformationMessage(`Configure ${notice}`)
+    }
+  }
   writeHook(files, extensionPath, write)
   try {
     applySwitches(files, answers, write)
@@ -387,7 +394,7 @@ export async function askAnswers(
     },
     beads,
     aiMemory,
-    ...(app.githubApp ? { githubApp: app.githubApp } : {}),
+    ...(app.githubApp !== undefined ? { githubApp: app.githubApp } : {}),
   }
 
   return answers
@@ -396,20 +403,19 @@ export async function askAnswers(
 /**
  * Whether the agent acts on GitHub as an App, and which (story d9f.1, task
  * d9f.1.1). Undefined is escape, which abandons the questions like any other;
- * no `githubApp` is a no, and the manifest keeps what it had. The key's path is
+ * no `githubApp` is a no, and the manifest keeps what it had; null removes the
+ * App it named (debt hjx). The key's path is
  * checked as it is typed — it exists and holds a PEM private key — and the key
  * is read only for that: the checks are in github-app.ts.
  */
-export async function askGithubApp(named: boolean): Promise<{ githubApp?: GithubApp } | undefined> {
-  const choice = await vscode.window.showQuickPick(
-    named ? ['Yes (as it is)', 'Name another App'] : ['No (as it is)', 'Yes'],
-    {
-      title: 'Does the agent act on GitHub as a GitHub App, rather than as you?',
-      placeHolder: 'Without one, the agent uses your own gh login, as the owner.',
-    },
-  )
-  if (choice === undefined) return undefined
-  if (choice !== 'Yes' && choice !== 'Name another App') return {}
+export async function askGithubApp(named: boolean): Promise<{ githubApp?: GithubApp | null } | undefined> {
+  const intent = githubAppIntent(await vscode.window.showQuickPick(githubAppChoices(named), {
+    title: 'Does the agent act on GitHub as a GitHub App, rather than as you?',
+    placeHolder: 'Without one, the agent uses your own gh login, as the owner.',
+  }))
+  if (intent === undefined) return undefined
+  if (intent === 'remove') return { githubApp: null }
+  if (intent === 'keep') return {}
   const appId = await ask("The App's ID, from its settings page", '', validateId)
   if (appId === undefined) return undefined
   const installationId = await ask("The installation's ID, the number at the end of its settings URL", '', validateId)
