@@ -47,6 +47,7 @@ as "the epic above", it now links to it by name, because "above" stopped meaning
 | [the Antigravity CLI runs in the container, sandboxed like the other agents](the-antigravity-cli-runs-in-the-container-sandboxed-like-the-other-agents.md) |
 | [the agents run under ai-jail 3, the image answering its first-run checklist](the-agents-run-under-ai-jail-3-the-image-answering-its-first-run-checklist.md) |
 | [the image runs ai-memory 3 without risking the store or leaving its server open](the-image-runs-ai-memory-3-without-risking-the-store-or-leaving-its-server-open.md) |
+| [each project in a monorepo carries its own chain of documents](each-project-in-a-monorepo-carries-its-own-chain-of-documents.md) |
 
 [Epics named but not decomposed](epics-named-but-not-decomposed.md) — the list kept so the first
 release did not close the door on them, now closed out.
