@@ -8,24 +8,30 @@
 //
 //   reports/<owner>/<repo>/<release>.json
 //
-//   { "format": 1, "project": "<owner>/<repo>",
+//   { "format": 2, "project": "<owner>/<repo>",
 //     "request_release": "2.4.0", "container_release": "2.4.0" | "unknown",
 //     "checked": true | false, "reported_at": "<ISO time>",
 //     "items": [{ "id", "title", "kind",
-//                 "scenarios": [{ "name", "verdict", "command", "output" }] }] }
+//                 "scenarios": [{ "name", "verdict", "evidence", "command", "output" }] }] }
 //
 // **A scenario's verdict is passed, failed or not-applicable, with the command
-// that decided it and what it printed.** `checked` is false when the container
+// that decided it and what it printed, and what that evidence was** (debt
+// v0j): `project` when the command ran against the project as it is,
+// `fixture` when it ran the image's own suite, a CI log or a test double. A
+// pass on a fixture is not a pass in the project: verify.mjs refuses it, and
+// settle.mjs counts only a pass on the project's own evidence. Format 1 had no
+// evidence, and closes nothing. `checked` is false when the container
 // is on another release than the request's, or its image records none: then
-// every verdict is "not checked", command and output are null, and nothing in
+// every verdict is "not checked", evidence, command and output are null, and nothing in
 // the report can close an item.
 //
 // Nothing here touches the filesystem; verify.mjs does.
 
 import { requestPath } from './request.mjs'
 
-export const REPORT_FORMAT = 1
+export const REPORT_FORMAT = 2
 export const VERDICTS = ['passed', 'failed', 'not-applicable']
+export const EVIDENCE = ['project', 'fixture']
 export const NOT_CHECKED = 'not checked'
 
 /** Where a project's report for a release is, relative to the reports folder: the request's own path. */

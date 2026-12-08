@@ -10,6 +10,10 @@
 #      nothing failed;
 #   3. another project's requests read, or a report written outside reports/:
 #      an origin that is not GitHub's, or a name that climbs out of the queue.
+# And debt v0j: a scenario passed on the image's own suite run against
+# fixtures, not on the project, reached a report as a live pass and closed
+# stories at refinement. Every verdict now says what its evidence is, and a
+# pass on a fixture is refused.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -56,9 +60,9 @@ requests() { env_run bash "$HERE/verify-requests"; }
 report() { env_run bash "$HERE/verify-report" "$@"; }
 verdicts() {  # file v1 v2 v3
     jq -n --arg a "$2" --arg b "$3" --arg c "$4" '[
-        {item: "p-1", scenario: "the first thing holds", verdict: $a, command: "grep -c b x", output: "1"},
-        {item: "p-1", scenario: "the second thing holds", verdict: $b, command: "test -d d", output: "exit 1"},
-        {item: "p-2", scenario: "the regression stays fixed", verdict: $c, command: "-", output: "this project has no f"}]' > "$1"
+        {item: "p-1", scenario: "the first thing holds", verdict: $a, evidence: "project", command: "grep -c b x", output: "1"},
+        {item: "p-1", scenario: "the second thing holds", verdict: $b, evidence: "project", command: "test -d d", output: "exit 1"},
+        {item: "p-2", scenario: "the regression stays fixed", verdict: $c, evidence: "project", command: "-", output: "this project has no f"}]' > "$1"
 }
 rpath="$queue/reports/someone/demo/2.4.0.json"
 
@@ -80,6 +84,27 @@ check "the three verdicts, each with its evidence" \
     "passed|grep -c b x|1;failed|test -d d|exit 1;not-applicable|-|this project has no f"
 check "with both releases and that it was checked" \
     "$(jq -r '"\(.request_release) \(.container_release) \(.checked)"' "$rpath")" "2.4.0 2.4.0 true"
+
+check "v0j: each verdict's evidence is in the report" \
+    "$(jq -r '[.items[].scenarios[].evidence] | join(",")' "$rpath")" "project,project,project"
+check "v0j: in the report format that carries it" "$(jq -r '.format' "$rpath")" "2"
+
+# --- v0j: a pass on a fixture is not a pass in the project --------------------
+rm -f "$rpath"
+jq '.[0].evidence = "fixture" | .[0].command = "bash core/booted.test.sh"' "$work/v.json" > "$work/fixture.json"
+rc=0; err="$(report "$queue/requests/someone/demo/2.4.0.json" "$work/fixture.json" 2>&1)" || rc=$?
+check "v0j: a passed verdict on fixture evidence is refused" "$rc" "1"
+check "v0j: naming the scenario" "$(printf '%s\n' "$err" | grep -c '"the first thing holds" passed on fixture evidence')" "1"
+check "v0j: and saying to record it as not-applicable" "$(printf '%s\n' "$err" | grep -c 'not-applicable')" "1"
+check "v0j: and no report is written" "$([ -e "$rpath" ] && echo written || echo none)" "none"
+jq 'map(del(.evidence))' "$work/v.json" > "$work/noevidence.json"
+rc=0; err="$(report "$queue/requests/someone/demo/2.4.0.json" "$work/noevidence.json" 2>&1)" || rc=$?
+check "v0j: a verdict that does not say its evidence is refused, never taken as the project" "$rc" "1"
+check "v0j: naming each one" "$(printf '%s\n' "$err" | grep -c 'does not say its evidence')" "3"
+jq '.[2].evidence = "fixture"' "$work/v.json" > "$work/na-fixture.json"
+rc=0; report "$queue/requests/someone/demo/2.4.0.json" "$work/na-fixture.json" > /dev/null || rc=$?
+check "v0j: not-applicable on a fixture is reported, with its evidence" \
+    "$rc $(jq -r '[.items[].scenarios[].evidence] | join(",")' "$rpath")" "0 project,project,fixture"
 
 # --- 2: a scenario with no verdict is refused, and nothing is written ---------
 rm -f "$rpath"

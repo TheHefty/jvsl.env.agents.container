@@ -17,6 +17,12 @@
 #   3. a broken report or a refused close that takes the agenda down, or is
 #      reported as closed.
 #
+# And debt v0j: a report whose passes rest on the image's own suite run against
+# fixtures closed stories as verified. Only a pass on the project's own
+# evidence counts now, and a report written before verdicts said what their
+# evidence was (format 1, the one the 2026-12-06 report for 2.6.0 has) closes
+# nothing, saying why.
+#
 # **Per project, only the latest request counts** (agreed with the developer on
 # 2026-12-02): asking again, at another release, replaces what was asked before.
 set -uo pipefail
@@ -104,21 +110,25 @@ request() {
 }
 
 # report <owner/repo> <release> <reported_at> <checked> <id>=<v1>,<v2>[,<v3>]...:
-# the report verify.mjs writes, one verdict per scenario in order.
+# the report verify.mjs writes, one verdict per scenario in order. A verdict
+# written <verdict>@<evidence> carries that evidence; the default is the
+# project's. $FORMAT writes an older format, with no evidence at all.
 report() {
     local project="$1" release="$2" at="$3" checked="$4"; shift 4
     local items='[]' spec id
     for spec in "$@"; do
         id="${spec%%=*}"
         items="$(jq -c --arg id "$id" --arg v "${spec#*=}" '. + [{id: $id, title: ("title of " + $id), kind: "story",
-            scenarios: ($v | split(",") | to_entries | map({
+            scenarios: ($v | split(",") | to_entries | map((.value | split("@")) as $ve | {
                 name: (["the first thing holds", "the second thing holds", "a third thing added since"][.key]),
-                verdict: .value, command: (if .value == "not checked" then null else "check \(.key)" end),
-                output: (if .value == "not checked" then null else "printed \(.key)" end)}))}]' <<< "$items")"
+                verdict: $ve[0], command: (if $ve[0] == "not checked" then null else "check \(.key)" end),
+                output: (if $ve[0] == "not checked" then null else "printed \(.key)" end)}
+                + (if (env.FORMAT // "2") == "1" then {} else
+                   {evidence: (if $ve[0] == "not checked" then null else ($ve[1] // "project") end)} end)))}]' <<< "$items")"
     done
     mkdir -p "$queue/reports/$project"
     jq -n --arg p "$project" --arg r "$release" --arg at "$at" --argjson c "$checked" --argjson items "$items" \
-        '{format: 1, project: $p, request_release: $r, container_release: (if $c then $r else "2.3.9" end),
+        --argjson f "${FORMAT:-2}" '{format: $f, project: $p, request_release: $r, container_release: (if $c then $r else "2.3.9" end),
           checked: $c, reported_at: $at, items: $items}' > "$queue/reports/$project/$release.json"
 }
 
@@ -135,6 +145,8 @@ awaiting s-changed feature null "$three"
 awaiting s-refused feature
 awaiting s-garbled feature
 awaiting s-na feature
+awaiting s-old feature
+awaiting s-fixture feature
 item t-ready task open 2 null "c"
 
 request a/demo 2.4.0 2026-12-01T10:00:00Z s-all d-all s-fail s-missing s-changed s-refused s-na
@@ -142,6 +154,8 @@ request a/other 2.4.0 2026-12-01T10:00:00Z s-all d-all s-fail s-missing s-refuse
 request a/late 2.4.1 2026-12-01T12:00:00Z s-latest-passed s-latest-failed
 request a/late 2.4.0 2026-11-30T12:00:00Z s-latest-passed s-latest-failed
 request a/broken 2.4.0 2026-12-01T10:00:00Z s-garbled
+request a/old 2.4.0 2026-12-01T10:00:00Z s-old
+request a/fixture 2.4.0 2026-12-01T10:00:00Z s-fixture
 
 report a/demo 2.4.0 2026-12-01T11:00:00Z true s-all=passed,passed d-all=passed,passed s-fail=passed,passed \
     s-missing=passed,passed s-changed=passed,passed s-refused=passed,passed s-na=passed,not-applicable
@@ -155,6 +169,10 @@ report a/unchecked 2.4.0 2026-12-01T11:00:00Z false "s-unchecked=not checked,not
 request a/unchecked 2.4.0 2026-12-01T10:00:00Z s-unchecked
 report a/stale 2.4.0 2026-11-01T11:00:00Z true s-stale=passed,passed
 request a/stale 2.4.0 2026-12-01T10:00:00Z s-stale
+# v0j: every scenario passed, in a report from before evidence was recorded;
+# and a report, written past verify-report, whose one pass is a fixture's.
+FORMAT=1 report a/old 2.4.0 2026-12-01T11:00:00Z true s-old=passed,passed
+report a/fixture 2.4.0 2026-12-01T11:00:00Z true s-fixture=passed,passed@fixture
 mkdir -p "$queue/reports/a/broken"; printf '{ "format": 1, "items": [ \n' > "$queue/reports/a/broken/2.4.0.json"
 
 : > "$work/calls"
@@ -180,11 +198,11 @@ check "per project the latest request counts: a failure at an older release does
     "$(closed s-latest-passed)" "closed"
 
 # --- anything short of that waits for the developer --------------------------------
-for id in s-fail s-missing s-none s-latest-failed s-unchecked s-stale s-changed s-refused s-garbled s-na; do
+for id in s-fail s-missing s-none s-latest-failed s-unchecked s-stale s-changed s-refused s-garbled s-na s-old s-fixture; do
     check "$id is not closed" "$(closed "$id")" "open"
 done
 check "and each is still awaiting verification" "$(section 'Awaiting verification')" \
-    "s-fail s-missing s-none s-latest-failed s-unchecked s-stale s-changed s-refused s-garbled s-na"
+    "s-fail s-missing s-none s-latest-failed s-unchecked s-stale s-changed s-refused s-garbled s-na s-old s-fixture"
 check "a failed scenario is named, with its project and what its command printed" \
     "$(under s-fail | grep -c 'a/other at 2.4.0: failed "the second thing holds" — check 1 printed: printed 1')" "1"
 check "a project that has not reported is named" "$(under s-missing | grep -c 'a/other has not reported at 2.4.0 on this item')" "1"
@@ -202,6 +220,10 @@ check "a scenario not applicable waits for the developer's word" \
     "$(under s-na | grep -c 'a/demo at 2.4.0: "the second thing holds" not applicable')" "1"
 check "a report that cannot be read is named, and the agenda goes on" \
     "$(under s-garbled | grep -c "a/broken's report at 2.4.0 could not be read")" "1"
+check "v0j: a report from before evidence was recorded closes nothing, and says so" \
+    "$(under s-old | grep -c "a/old's report at 2.4.0 is format 1, written before a verdict said what its evidence was: verify it again")" "1"
+check "v0j: a pass on a fixture is not a pass in the project, and is named" \
+    "$(under s-fixture | grep -c 'a/fixture at 2.4.0: "the second thing holds" passed on a fixture, not in the project — check 1 printed: printed 1')" "1"
 check "a close the tracker refuses is said, with what it said, and not listed as verified" \
     "$(under s-refused | grep -c 'passed everywhere, but was not closed:.*refused by the wrapper')" "1"
 check "nothing else was asked to close" \
@@ -211,7 +233,7 @@ check "the rest of the agenda is still there" "$(section 'Agreed and ready')" "t
 # --- no queue at all ---------------------------------------------------------------
 out="$(TRACKER_EXPORT="$EXPORT" VERIFY_ROOT="$work/nowhere" REVIEW_BD=false bash "$HERE/refine-candidates" 2>&1)"
 check "with no queue, nothing is closed and every item still waits" \
-    "$(section 'Awaiting verification' | wc -w) $(section 'Verified by the reports' | wc -w)" "13 0"
+    "$(section 'Awaiting verification' | wc -w) $(section 'Verified by the reports' | wc -w)" "15 0"
 
 if [ "$failures" -gt 0 ]; then
     printf '     | %s\n' "${agenda_seen[@]}"
