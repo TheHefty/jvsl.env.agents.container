@@ -118,7 +118,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint . && bash scripts/lint-shell.sh",
     "test": "node --test 'src/**/*.test.ts'",
-    "test:bundle": "npm run build --silent && node --test 'tools/bundle.test.ts' 'tools/vsix.test.ts'",
+    "test:bundle": "npm run build --silent && node --test 'tools/bundle.test.ts' 'tools/vsix.test.ts' 'tools/icon.test.ts'",
     "package": "vsce package --no-dependencies --out jvsl-env-agents-container.vsix",
     "test:integration": "node --test 'tools/devcontainer-up.test.ts'",
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true"
@@ -126,6 +126,7 @@
   "devDependencies": {
     "@devcontainers/cli": "^0.89.0",
     "@eslint/js": "^9.39.5",
+    "@resvg/resvg-js": "2.6.2",
     "@types/node": "^22.10.2",
     "@types/vscode": "^1.90.0",
     "@vscode/vsce": "^4.0.0",
