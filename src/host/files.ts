@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import type { ProjectOnHost } from './locate.ts'
@@ -38,6 +38,12 @@ export interface ProjectFiles {
   mkdirAbsolute(path: string): void
   /** A file removed; one already gone is not an error. Never a directory (story d27.1). */
   remove(rel: string): void
+  /**
+   * Where a folder resolves, links followed, as this project's machine names
+   * it; null when it is not there or is not a folder (task sgl.1.1). A WSL
+   * project's is resolved in the distro, so a link is followed where it points.
+   */
+  realDir(rel: string): string | null
 }
 
 export type Exec = (command: string, args: string[], input?: string) => { status: number | null; stdout: string; stderr: string }
@@ -66,6 +72,7 @@ const SCRIPTS = {
   remove: 'rm -f -- "$1"',
   list: `[ -d "$1" ] || exit ${ABSENT}; ls -1A -- "$1"`,
   mkdir: 'mkdir -p -- "$1"',
+  realDir: `[ -d "$1" ] || exit ${ABSENT}; realpath -e -- "$1"`,
 } as const
 
 export function wslFileArgv(distro: string, op: keyof typeof SCRIPTS, path: string): { command: string; args: string[] } {
@@ -115,6 +122,13 @@ export function filesFor(project: Exclude<ProjectOnHost, { kind: 'none' }>, exec
       const r = run('mkdir', path)
       if (r.status !== 0) fail('create', path, r)
     },
+    realDir(rel) {
+      const path = at(rel)
+      const r = run('realDir', path)
+      if (r.status === ABSENT) return null
+      if (r.status !== 0) return fail('resolve', path, r)
+      return r.stdout.replace(/\n$/, '')
+    },
   }
 }
 
@@ -151,6 +165,15 @@ function localFiles(root: string): ProjectFiles {
     },
     mkdirAbsolute(path) {
       mkdirSync(path, { recursive: true })
+    },
+    realDir(rel) {
+      try {
+        const real = realpathSync(join(root, rel))
+        return statSync(real).isDirectory() ? real : null
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT' || (error as NodeJS.ErrnoException).code === 'ENOTDIR') return null
+        throw error
+      }
     },
   }
 }
