@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { newProjectId } from '../build/devcontainer.ts'
 import type { Project } from './projects.ts'
+import type { DocsLanguage } from './documents.ts'
 import type { GithubApp } from './github-app.ts'
 
 /**
@@ -63,6 +64,11 @@ export interface Answers {
    * removes the key.
    */
   projects?: Project[]
+  /**
+   * The language a monorepo's project documents are laid out in (task
+   * sgl.2.1). Absent means not asked, and the manifest keeps what it had.
+   */
+  docsLanguage?: DocsLanguage
 }
 
 /**
@@ -185,7 +191,7 @@ export function nextManifest(
   answers: Answers,
   knownStacks: readonly string[],
 ): Record<string, unknown> {
-  const owned = new Set<string>([...knownStacks, 'limits', 'beads', 'projects', 'githubApp'])
+  const owned = new Set<string>([...knownStacks, 'limits', 'beads', 'projects', 'docsLanguage', 'githubApp'])
   const next: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(current)) {
     if (!owned.has(key)) next[key] = value
@@ -208,6 +214,9 @@ export function nextManifest(
   } else if (current['projects'] !== undefined) {
     next.projects = current['projects']
   }
+  // Beside the projects, kept when not asked (task sgl.2.1).
+  const docsLanguage = answers.docsLanguage ?? current['docsLanguage']
+  if (docsLanguage !== undefined) next.docsLanguage = docsLanguage
   // Last, where a yes first writes it, so a rerun that keeps it does not move
   // it: a no leaves the manifest byte for byte as it was (task d9f.1.1). The
   // path and the two IDs, never the key.
