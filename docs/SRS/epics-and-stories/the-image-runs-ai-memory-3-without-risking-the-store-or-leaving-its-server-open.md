@@ -89,7 +89,7 @@ Scenario: a store already migrated is not backed up again
 What it adds:
 - At boot, a store that has no token gets one through `ai-memory auth enable`; a new store keeps the
   one `init` gives it.
-- The Codex wrapper fills `AI_MEMORY_AUTH_TOKEN` from the token's file and passes it into the jail
+- The Codex wrapper fills `AI_MEMORY_AUTH_TOKEN` from the token's file and passes it into the jail (superseded by debt c4s: Codex now reaches ai-memory through its stdio bridge, which reads the file itself, and no variable carries the token)
   by name, so the value is never on ai-jail's command line.
 - Claude's MCP, the hooks and Codex's MCP all reach the server; a request without the token is
   refused.

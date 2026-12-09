@@ -71,6 +71,8 @@ run() {
         AI_MEMORY_BACKUP_DIR="$work/backups" \
         AI_MEMORY_REFUSAL="$work/run/ai-memory.refused" \
         AI_MEMORY_TEST_CALLS="$calls" \
+        AI_MEMORY_CODEX_CONFIG="$work/codex/config.toml" \
+        AI_MEMORY_CODEX_BRIDGE="$work/bridge" \
         bash "$SCRIPT"
 }
 
@@ -92,6 +94,9 @@ check "an opted-in project also receives a Codex MCP registration" \
     "$(grep -c 'install-mcp --client codex --apply' "$calls")" "1"
 check "both MCP registrations request ai-memory's idempotent merge" \
     "$(grep -c 'install-mcp --client .* --apply' "$calls")" "2"
+check "c4s: codex's entry is rewritten to the bridge, as the user, right after ai-memory writes it" \
+    "$(grep -A1 'install-mcp --client codex --apply' "$calls" | tail -1)" \
+    "bash $work/bridge $work/codex/config.toml $work/data"
 check "lifecycle hooks remain configured for Claude Code" \
     "$(grep -c 'install-hooks --agent claude-code --apply --capture-mode allowlist --project-strategy repo-root' "$calls")" "1"
 

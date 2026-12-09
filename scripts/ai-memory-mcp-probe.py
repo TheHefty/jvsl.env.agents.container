@@ -9,6 +9,7 @@ import sys
 import tempfile
 import threading
 import time
+import tomllib
 import urllib.error
 import urllib.request
 import uuid
@@ -114,13 +115,29 @@ def check_codex(env):
         matching = [server for server in result["data"] if server["name"] == "ai-memory"]
         if len(matching) != 1 or "memory_status" not in matching[0]["tools"]:
             raise RuntimeError("Codex's MCP connection did not list the memory_status tool")
+        # Debt c4s: while codex is up, no process carries the token in its
+        # command line or its environment, readable from /proc by anything
+        # else running as the user, and inherited by every command codex runs.
         secret = TOKEN_FILE.read_bytes().strip()
-        for cmdline in Path("/proc").glob("[0-9]*/cmdline"):
-            try:
-                if secret in cmdline.read_bytes():
-                    raise RuntimeError("the ai-memory credential is visible in a process argument")
-            except (FileNotFoundError, PermissionError, ProcessLookupError):
-                pass
+        for name, what in (("cmdline", "a process argument"), ("environ", "a process environment")):
+            for path in Path("/proc").glob(f"[0-9]*/{name}"):
+                try:
+                    if secret in path.read_bytes():
+                        raise RuntimeError(f"the ai-memory credential is visible in {what}: {path}")
+                except (FileNotFoundError, PermissionError, ProcessLookupError):
+                    pass
+
+
+def check_codex_registration():
+    """Debt c4s: codex reaches ai-memory through the bridge, which reads the
+    token file itself, and its entry names no variable to carry it."""
+    config = Path(os.environ.get("CODEX_HOME", "/config/.codex")) / "config.toml"
+    entry = tomllib.loads(config.read_text())["mcp_servers"]["ai-memory"]
+    if entry.get("command") != "ai-memory" or entry.get("args", [None])[0] != "mcp-bridge":
+        raise RuntimeError(f"Codex was not configured to use the ai-memory bridge: {sorted(entry)}")
+    for key in ("url", "bearer_token_env_var", "http_headers", "env"):
+        if key in entry:
+            raise RuntimeError(f"Codex's ai-memory entry still carries {key}")
 
 
 if not TOKEN_FILE.read_bytes().strip():
@@ -129,5 +146,6 @@ environment = os.environ.copy()
 environment.pop("AI_MEMORY_AUTH_TOKEN", None)
 require_authentication()
 check_claude(environment)
+check_codex_registration()
 check_codex(environment)
-print("ai-memory rejected anonymous MCP and answered the Claude bridge and Codex")
+print("ai-memory rejected anonymous MCP and answered the Claude bridge and Codex's, and no process carried its token")

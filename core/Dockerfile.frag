@@ -717,7 +717,10 @@ RUN chmod +x /etc/s6-overlay/s6-rc.d/svc-ai-memory/run \
     && touch /etc/s6-overlay/s6-rc.d/user/contents.d/svc-ai-memory
 
 COPY core/cont-init/40-ai-memory.sh /custom-cont-init.d/40-ai-memory.sh
-RUN chmod +x /custom-cont-init.d/40-ai-memory.sh
+# Turns codex's ai-memory entry into the stdio bridge after install-mcp writes
+# it, so no variable carries the token (debt c4s). Not on PATH: not a command.
+COPY core/bin/codex-mcp-bridge.sh /usr/local/lib/codex-mcp-bridge.sh
+RUN chmod +x /custom-cont-init.d/40-ai-memory.sh /usr/local/lib/codex-mcp-bridge.sh
 
 # The reaper (#186): every five minutes, as abc, it runs each kind in
 # /usr/local/lib/jvsl/reapers.d and logs what each reaped, to docker logs and

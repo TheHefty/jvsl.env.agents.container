@@ -519,17 +519,15 @@ else
     check "agy wrapper starts from a project" "$(cat "$work/agy-notice")" "success"
 fi
 
+# Debt c4s: codex reaches ai-memory through the bridge, which reads the token
+# file itself. The wrapper hands no token into the jail — not the store's, not
+# a caller's — and names no variable for one.
 memory="$work/ai-memory"
 mkdir -p "$memory/auth-tokens"
 printf '%s\n' 'fixture_memory_secret' > "$memory/auth-tokens/default"
 memory_args="$(argv codex "AI_MEMORY_DATA_DIR=$memory" AI_MEMORY_AUTH_TOKEN=caller_secret "AI_MEMORY_TEST_ENV_FILE=$work/memory-env")"
-check "Codex reads the token from the configured store" "$(cat "$work/memory-env")" "fixture_memory_secret"
-check "Codex passes the memory token name" "$(count '^AI_MEMORY_AUTH_TOKEN$' <<<"$memory_args")" "1"
-check "no token value reaches Codex's jail argv" "$(count 'fixture_memory_secret\|caller_secret' <<<"$memory_args")" "0"
-rm "$memory/auth-tokens/default"
-memory_args="$(argv codex "AI_MEMORY_DATA_DIR=$memory" AI_MEMORY_AUTH_TOKEN=caller_secret "AI_MEMORY_TEST_ENV_FILE=$work/memory-env")"
-check "Codex ignores a caller-provided token before the file exists" "$(cat "$work/memory-env")" ""
-check "Codex started before the token exists passes no memory credential" \
-    "$(count 'AI_MEMORY_AUTH_TOKEN\|caller_secret' <<<"$memory_args")" "0"
+check "c4s: Codex's jail is started with no memory token in its environment" "$(cat "$work/memory-env")" ""
+check "c4s: and with no variable named for one" "$(count 'AI_MEMORY_AUTH_TOKEN' <<<"$memory_args")" "0"
+check "c4s: no token value reaches Codex's jail argv" "$(count 'fixture_memory_secret\|caller_secret' <<<"$memory_args")" "0"
 
 exit "$failures"
