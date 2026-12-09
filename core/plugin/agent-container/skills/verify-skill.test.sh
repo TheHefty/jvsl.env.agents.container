@@ -9,7 +9,9 @@
 #   2. it does not name the three verdicts and their evidence, so a report is
 #      prose refinement cannot read;
 #   3. it lets a request for another release be run, or the project be changed
-#      to make a scenario pass.
+#      to make a scenario pass;
+#   and debt v0j: it lets the image's own suite, run against fixtures, stand as
+#   a pass in the project.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,6 +33,10 @@ for v in passed failed not-applicable; do
     check "2: the verdict $v is named" "$(has "- **$v**:")" "yes"
 done
 check "2: each with its command and output" "$(has 'Every verdict has the **command** you ran and the **output** it printed')" "yes"
+check "v0j: both kinds of evidence are named" "$(has '- **project**:') $(has '- **fixture**:')" "yes yes"
+check "v0j: a pass needs the project's own evidence" "$(has 'A pass needs `project` evidence')" "yes"
+check "v0j: a fixture run is recorded as not-applicable" "$(has 'record the scenario as **not-applicable**')" "yes"
+check "v0j: the verdicts' shape carries the evidence" "$(has '"verdict": "passed", "evidence": "project"')" "yes"
 check "3: another release checks nothing" "$(has 'do not run any scenario from it')" "yes"
 check "3: the project is not changed to make a scenario pass" "$(has 'do not change the project to make a scenario pass')" "yes"
 check "3: and a request is never edited" "$(has 'Never edit one')" "yes"

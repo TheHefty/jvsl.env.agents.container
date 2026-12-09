@@ -33,6 +33,13 @@ For each scenario of each item, decide one verdict, with its evidence:
 - **failed**: you ran a command, and what it printed shows the scenario does not hold.
 - **not-applicable**: the scenario cannot hold or fail in this project, for example because the project does not use what it is about. The command is the one that showed that, and the output says why.
 
+Every verdict also says what its evidence is:
+
+- **project**: the command ran against this project as it is, its files, its container, its running services.
+- **fixture**: the command ran something else, such as the image's own test suite (`core/booted.test.sh`, a `*.test.sh`, `node --test`), a CI job's log, or a stand-in built for a test.
+
+A pass needs `project` evidence. A fixture shows that the image's tests pass, not that this project holds the scenario. When the only thing that can exercise a scenario is a fixture, because this project lacks what the scenario's Given needs, record the scenario as **not-applicable**, with the command that shows the project lacks it, and evidence `project`. A failure or a not-applicable may rest on a fixture; say so with `fixture`.
+
 Every verdict has the **command** you ran and the **output** it printed, the part that decided it. Run checks that read; do not change the project to make a scenario pass. If a check would have to change something, or you cannot tell, say so to the developer and ask before running it.
 
 ## 4. Write the report
@@ -41,7 +48,7 @@ Write the verdicts to a file in your scratchpad, a JSON array with one entry per
 
 ```json
 [{ "item": "<id>", "scenario": "<the scenario's name, as verify-requests printed it>",
-   "verdict": "passed", "command": "<what you ran>", "output": "<what it printed>" }]
+   "verdict": "passed", "evidence": "project", "command": "<what you ran>", "output": "<what it printed>" }]
 ```
 
 Then run:
@@ -50,7 +57,7 @@ Then run:
 ${CLAUDE_PLUGIN_ROOT}/bin/verify-report <the request's path> <the verdicts file>
 ```
 
-It refuses a scenario with no verdict, a verdict that is not one of the three, and a verdict with no command, naming each. Nothing is written until every scenario has one. When it succeeds, it prints `report: <path>`.
+It refuses a scenario with no verdict, a verdict that is not one of the three, a verdict that does not say its evidence, a pass on `fixture` evidence, and a verdict with no command, naming each. Nothing is written until every scenario has one. When it succeeds, it prints `report: <path>`.
 
 ## 5. Hand over
 

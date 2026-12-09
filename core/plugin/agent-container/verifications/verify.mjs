@@ -15,9 +15,12 @@
 //
 // <verdicts> is a JSON array, one entry per scenario of the request:
 //   [{ "item", "scenario", "verdict": "passed"|"failed"|"not-applicable",
-//      "command", "output" }]
+//      "evidence": "project"|"fixture", "command", "output" }]
 // A scenario with no verdict, or two, a verdict that is not one of the three,
-// or one with no command is refused, naming it, and nothing is written.
+// one that does not say its evidence, one with no command, or a pass on a
+// fixture (debt v0j) is refused, naming it, and nothing is written. A verdict
+// with no evidence is never taken as the project's: that default is how a
+// fixture run would pass for a live one again.
 //
 // $VERIFY_ROOT and $VERIFY_RELEASE_FILE stand in for the queue and the release
 // file, for the test.
@@ -27,7 +30,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 
 import { basename, dirname, join, resolve } from 'node:path'
 
 import { githubName, releaseProblem } from './request.mjs'
-import { NOT_CHECKED, VERDICTS, reportPath, reportText, scenarioNames } from './report.mjs'
+import { EVIDENCE, NOT_CHECKED, VERDICTS, reportPath, reportText, scenarioNames } from './report.mjs'
 
 const fail = (message) => {
   process.stderr.write(`verify: ${message}\n`)
@@ -122,7 +125,7 @@ function report(requestFile, verdictsFile) {
 
   const items = (request.items ?? []).map((item) => ({
     id: item.id, title: item.title, kind: item.kind,
-    scenarios: scenarioNames(item.scenarios).map((n) => ({ name: n, verdict: NOT_CHECKED, command: null, output: null })),
+    scenarios: scenarioNames(item.scenarios).map((n) => ({ name: n, verdict: NOT_CHECKED, evidence: null, command: null, output: null })),
   }))
 
   if (checked) {
@@ -139,6 +142,10 @@ function report(requestFile, verdictsFile) {
         problems.push(`${where} has more than one verdict`)
       } else if (!VERDICTS.includes(v.verdict)) {
         problems.push(`${where} has the verdict "${v.verdict}", and a verdict is one of ${VERDICTS.join(', ')}`)
+      } else if (!EVIDENCE.includes(v.evidence)) {
+        problems.push(`${where} does not say its evidence: "evidence" is ${EVIDENCE.join(' or ')}`)
+      } else if (v.verdict === 'passed' && v.evidence !== 'project') {
+        problems.push(`${where} passed on fixture evidence, which shows the image's tests pass, not that this project holds it: record it as not-applicable, saying why the project cannot exercise it`)
       } else if (typeof v.command !== 'string' || v.command.trim() === '') {
         problems.push(`${where} has no command: the evidence is the command and what it printed`)
       } else {
@@ -152,7 +159,7 @@ function report(requestFile, verdictsFile) {
           if (!problems.some((p) => p.startsWith(`${item.id}: "${s.name}"`))) problems.push(`${item.id}: "${s.name}" has no verdict`)
           continue
         }
-        Object.assign(s, { verdict: v.verdict, command: v.command, output: String(v.output ?? '') })
+        Object.assign(s, { verdict: v.verdict, evidence: v.evidence, command: v.command, output: String(v.output ?? '') })
       }
     }
     if (problems.length > 0) fail(`nothing was written:\n  ${problems.join('\n  ')}`)

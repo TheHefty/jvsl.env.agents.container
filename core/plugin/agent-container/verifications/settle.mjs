@@ -25,7 +25,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-import { scenarioNames } from './report.mjs'
+import { REPORT_FORMAT, scenarioNames } from './report.mjs'
 
 const root = process.env.VERIFY_ROOT
   || join(process.env.CLAUDE_CONFIG_DIR || join(process.env.HOME ?? '', '.claude'), 'agent-container', 'verifications')
@@ -111,6 +111,10 @@ function settle({ id, title, acceptance }) {
       waits.push(`${r.project}'s report at ${r.release} names ${report.project} at ${report.request_release}, so it does not answer the request`)
       continue
     }
+    if (report.format !== REPORT_FORMAT) {
+      waits.push(`${r.project}'s report at ${r.release} is format ${report.format}, written before a verdict said what its evidence was: verify it again with an image whose verify records it`)
+      continue
+    }
     if (report.checked !== true || report.container_release !== r.release) {
       waits.push(`${r.project} checked nothing at ${r.release}: its container is on ${report.container_release}`)
       continue
@@ -128,9 +132,10 @@ function settle({ id, title, acceptance }) {
     let passed = true
     for (const name of expected) {
       const s = scenarios.find((x) => x?.name === name)
-      if (s?.verdict === 'passed') continue
+      if (s?.verdict === 'passed' && s.evidence === 'project') continue
       passed = false
       if (s === undefined) waits.push(`${where}: "${name}" has no verdict`)
+      else if (s.verdict === 'passed') waits.push(`${where}: "${name}" passed on a ${s.evidence ?? 'source it did not name'}, not in the project — ${s.command} printed: ${s.output}`)
       else if (s.verdict === 'failed') waits.push(`${where}: failed "${name}" — ${s.command} printed: ${s.output}`)
       else if (s.verdict === 'not-applicable') waits.push(`${where}: "${name}" not applicable — ${s.command} printed: ${s.output}`)
       else waits.push(`${where}: "${name}" is ${s.verdict}`)
