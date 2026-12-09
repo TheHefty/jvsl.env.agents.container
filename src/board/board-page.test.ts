@@ -321,11 +321,14 @@ const chain: Item[] = [
 ]
 
 test('cards and rows carry their place in the chain', () => {
-  // On All items: in Stories by epic the Awaiting verification column already says it.
+  // On All items. Awaiting verification has its own column there (story 0px.1),
+  // as in Stories by epic, so the card does not say it again: the column does.
   const page = boardPage({ nonce: NONCE, items: chain, rendered: new Map(), view: 'all' })
   const html = page.slice(page.indexOf('<div data-board="all"'))
   const card = (id: string) => html.slice(html.indexOf(`data-open="${id}"`), html.indexOf('</button>', html.indexOf(`data-open="${id}"`)))
-  assert.match(card('s-v'), /<span class="mark">Awaiting verification<\/span>/)
+  const awaiting = html.slice(html.indexOf('<div class="column" data-column="awaiting_verification">'))
+  assert.ok(awaiting.slice(0, awaiting.indexOf('<div class="empty">')).includes('data-open="s-v"'), 'the story is in the column')
+  assert.doesNotMatch(card('s-v'), /<span class="mark">Awaiting verification<\/span>/)
   assert.match(card('t-r'), /<span class="mark">Ready<\/span>/)
   assert.match(card('t-n'), /<span class="mark">Ready<\/span><span class="mark warn">no done criterion<\/span>/)
   assert.match(card('t-r'), /<span class="prio">P2<\/span>/)

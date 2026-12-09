@@ -73,9 +73,7 @@ export function boardView(items: readonly Item[], view: ViewName): BoardView {
 }
 
 function unordered(items: readonly Item[], view: ViewName): BoardView {
-  if (view === 'all') {
-    return { name: view, lanes: [{ key: '', title: '', closed: false, columns: columns(items) }] }
-  }
+  if (view === 'all') return { name: view, lanes: [{ key: '', title: '', closed: false, columns: allColumns(items) }] }
   if (view === 'epics') {
     // The epics themselves, in the stored columns All items uses, with what is
     // not work (FR-106) held out the way the other views are.
@@ -126,6 +124,23 @@ function unordered(items: readonly Item[], view: ViewName): BoardView {
     name: view,
     lanes: [...epics.map((e) => lane(e.id, e.title, e.status === 'closed')), lane('', 'No epic', false)],
   }
+}
+
+/**
+ * All items: the stored columns, with Awaiting verification right after In
+ * progress (story 0px.1). It holds each story or debt the Stories by epic view
+ * and refinement's agenda put there, taken out of whatever column it was in, so
+ * it is never drawn twice. A proposal and a closed item never reach it, as
+ * storyBucket already says; over Blocked it wins, as agreed at the story's gate.
+ */
+function allColumns(items: readonly Item[]): ViewColumn[] {
+  const bucket = storyBucket(items)
+  const awaits = (i: Item) => isStoryLike(i) && !isProposal(i) && bucket(i) === 'awaiting_verification'
+  return columns(items).flatMap((c) => {
+    const column: ViewColumn = { key: c.key, title: c.title, items: c.items.filter((i) => !awaits(i)) }
+    return c.key !== 'in_progress' ? [column]
+      : [column, { key: 'awaiting_verification', title: 'Awaiting verification', items: items.filter(awaits) }]
+  })
 }
 
 /**
