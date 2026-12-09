@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -153,4 +153,36 @@ test('remove in a distro is rm -f there, on the Linux path, and a failure names 
   assert.equal(calls[0]!.at(-1), '/home/h/p/.ai-memory.toml')
   const no: Exec = () => ({ status: 1, stdout: '', stderr: 'Read-only file system' })
   assert.throws(() => filesFor(wsl, no).remove('.ai-memory.toml'), /archlinux.*Read-only file system/)
+})
+
+// --- where a folder really is (story sgl.1, task sgl.1.1) ---------------------
+//
+// A monorepo's project path is checked against where it resolves, symlinks
+// followed, so a link out of the repository is seen for what it is. A WSL
+// project's is resolved in the distro, never on the Windows disk.
+
+test('a WSL project resolves a folder in the distro, through a fixed script, the path as an argument', () => {
+  const { exec, calls } = fake(() => ({ status: 0, stdout: '/home/h/p/apps/web\n' }))
+  assert.equal(filesFor(wsl, exec).realDir('apps/web'), '/home/h/p/apps/web')
+  assert.equal(calls[0]?.args.at(-1), '/home/h/p/apps/web')
+  assert.equal(calls[0]?.args[5]?.includes('apps/web'), false)
+  assert.match(calls[0]?.args[5] ?? '', /realpath/)
+})
+
+test('a folder that is not there, or is not a folder, resolves to null in the distro; a failing distro throws', () => {
+  assert.equal(filesFor(wsl, fake(() => ({ status: 3 })).exec).realDir('nope'), null)
+  assert.throws(() => filesFor(wsl, fake(() => ({ status: 1, stderr: 'boom' })).exec).realDir('x'), /archlinux.*boom/)
+})
+
+test('a host project resolves a folder on its disk, following links, and null for a file or nothing', () => {
+  const root = mkdtempSync(join(tmpdir(), 'files-'))
+  const outside = mkdtempSync(join(tmpdir(), 'outside-'))
+  mkdirSync(join(root, 'apps/web'), { recursive: true })
+  writeFileSync(join(root, 'file'), 'x')
+  symlinkSync(outside, join(root, 'link'))
+  const f = filesFor({ kind: 'host', path: root })
+  assert.equal(f.realDir('apps/web'), join(realpathSync(root), 'apps/web'))
+  assert.equal(f.realDir('link'), realpathSync(outside))
+  assert.equal(f.realDir('file'), null)
+  assert.equal(f.realDir('nope'), null)
 })

@@ -19,6 +19,7 @@ import {
   readJournalRepository,
 } from './journal.ts'
 import { checkKey, githubAppChoices, githubAppIntent, removedAppNotice, validateId, type GithubApp } from './github-app.ts'
+import { addProject, menuIntent, projectsMenu, projectsOf, removeProject, validateName, type Project, type Where } from './projects.ts'
 import { applySwitches, MEMORY_MARKER } from './switches.ts'
 import { findGradleBuildsFor } from '../build/gradle.ts'
 import { filesFor } from '../host/files.ts'
@@ -148,6 +149,12 @@ export async function configure(
     if (journalRepository === undefined) return { wrote: false, root, stacks: [] }
     answers = { ...answers, journalRepository }
   }
+  // A monorepo's projects (story sgl.1, task sgl.1.1). Here and not in
+  // askAnswers, which Create shares: a folder being created has no projects'
+  // folders yet to check a path against.
+  const projects = await askProjects(projectsOf(current), files)
+  if (projects === undefined) return { wrote: false, root, stacks: [] }
+  answers = { ...answers, ...projects }
   const picked = Object.keys(answers.stacks)
 
   const next = withProjectId(nextManifest(current, answers, available), existed)
@@ -426,6 +433,58 @@ export async function askGithubApp(named: boolean): Promise<{ githubApp?: Github
   })
   if (keyPath === undefined) return undefined
   return { githubApp: { appId: Number(appId.trim()), installationId: Number(installationId.trim()), keyPath: keyPath.trim() } }
+}
+
+/**
+ * Whether the repository is a monorepo, and its projects (story sgl.1, task
+ * sgl.1.1). Undefined is Escape, which abandons Configure with nothing
+ * written; no `projects` is a keep, and the manifest stays as it was. Each
+ * path is checked where the project lives — in the distro for a WSL project —
+ * once it is entered, not on every keystroke, since a WSL check is a process;
+ * a refused path is asked again, with what was typed and why it was refused.
+ */
+export async function askProjects(declared: Project[], where: Where): Promise<{ projects?: Project[] } | undefined> {
+  let list = declared
+  let changed = false
+  for (;;) {
+    const intent = menuIntent(await vscode.window.showQuickPick(projectsMenu(list, changed), {
+      title: 'Is this repository a monorepo, with projects of its own?',
+      placeHolder: 'Each project declared here gets its own charter, SRS and the rest, beside the root ones.',
+    }))
+    if (intent === undefined) return undefined
+    if (intent === 'done') return changed ? { projects: list } : {}
+    if (intent === 'remove') {
+      const name = await vscode.window.showQuickPick(list.map((p) => p.name), {
+        title: 'Which project leaves the list?',
+        placeHolder: 'Only the manifest changes: its folder and its documents stay where they are.',
+      })
+      if (name === undefined) return undefined
+      list = removeProject(list, name)
+      changed = true
+      continue
+    }
+    const name = await ask("The project's name, as the tracker will tag it", '', (value) => validateName(value, list))
+    if (name === undefined) return undefined
+    let path = ''
+    let refused: string | undefined
+    for (;;) {
+      const typed = await vscode.window.showInputBox({
+        title: `Where ${name.trim()} lives, relative to the repository`,
+        value: path,
+        placeHolder: 'services/api',
+        prompt: refused,
+      })
+      if (typed === undefined) return undefined
+      const added = addProject(list, { name, path: typed }, where)
+      if (added.ok) {
+        list = added.projects
+        changed = true
+        break
+      }
+      path = typed
+      refused = added.reason
+    }
+  }
 }
 
 /** Ask for the developer-global private journal, with empty selecting the outbox. */
