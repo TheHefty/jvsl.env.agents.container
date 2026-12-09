@@ -70,6 +70,7 @@ const fakeFiles = (tree: Record<string, string>): ProjectFiles => ({
     return names.size === 0 ? null : [...names].sort()
   },
   mkdirAbsolute: () => undefined,
+  realDir: () => null,
   remove: () => undefined,
 })
 const example = (slug: string) => ({
