@@ -1,6 +1,6 @@
 import * as vscode from 'vscode'
 
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 
 import { build } from '../build/command.ts'
@@ -19,9 +19,11 @@ import {
   readJournalRepository,
 } from './journal.ts'
 import { checkKey, githubAppChoices, githubAppIntent, removedAppNotice, validateId, type GithubApp } from './github-app.ts'
+import { DOCS_LANGUAGES, layOut, projectDocuments, type DocsLanguage } from './documents.ts'
+import { addProject, menuIntent, projectsMenu, projectsOf, removeProject, validateName, type Project, type Where } from './projects.ts'
 import { applySwitches, MEMORY_MARKER } from './switches.ts'
 import { findGradleBuildsFor } from '../build/gradle.ts'
-import { filesFor } from '../host/files.ts'
+import { filesFor, type ProjectFiles } from '../host/files.ts'
 import { dockerFor } from '../host/docker.ts'
 import { factsFor } from '../host/host.ts'
 import { homeFor } from '../host/home.ts'
@@ -148,6 +150,24 @@ export async function configure(
     if (journalRepository === undefined) return { wrote: false, root, stacks: [] }
     answers = { ...answers, journalRepository }
   }
+  // A monorepo's projects (story sgl.1, task sgl.1.1). Here and not in
+  // askAnswers, which Create shares: a folder being created has no projects'
+  // folders yet to check a path against.
+  const projects = await askProjects(projectsOf(current), files)
+  if (projects === undefined) return { wrote: false, root, stacks: [] }
+  answers = { ...answers, ...projects }
+  // The language their documents are laid out in (task sgl.2.1): asked once,
+  // when there are projects and the manifest names none, then kept.
+  const declared = answers.projects ?? projectsOf(current)
+  const recorded = DOCS_LANGUAGES.find((l) => l === current['docsLanguage'])
+  if (declared.length > 0 && recorded === undefined) {
+    const docsLanguage = await vscode.window.showQuickPick([...DOCS_LANGUAGES], {
+      title: "Which language are the projects' documents written in?",
+      placeHolder: 'Their charter, SRS and conventions are laid out from the templates in this language.',
+    })
+    if (docsLanguage === undefined) return { wrote: false, root, stacks: [] }
+    answers = { ...answers, docsLanguage: docsLanguage as DocsLanguage }
+  }
   const picked = Object.keys(answers.stacks)
 
   const next = withProjectId(nextManifest(current, answers, available), existed)
@@ -171,6 +191,7 @@ export async function configure(
     }
   }
   writeHook(files, extensionPath, write)
+  layOutProjectDocuments(declared, answers.docsLanguage ?? recorded, files, extensionPath, write)
   try {
     applySwitches(files, answers, write)
   } catch (error) {
@@ -426,6 +447,100 @@ export async function askGithubApp(named: boolean): Promise<{ githubApp?: Github
   })
   if (keyPath === undefined) return undefined
   return { githubApp: { appId: Number(appId.trim()), installationId: Number(installationId.trim()), keyPath: keyPath.trim() } }
+}
+
+/**
+ * Whether the repository is a monorepo, and its projects (story sgl.1, task
+ * sgl.1.1). Undefined is Escape, which abandons Configure with nothing
+ * written; no `projects` is a keep, and the manifest stays as it was. Each
+ * path is checked where the project lives — in the distro for a WSL project —
+ * once it is entered, not on every keystroke, since a WSL check is a process;
+ * a refused path is asked again, with what was typed and why it was refused.
+ */
+export async function askProjects(declared: Project[], where: Where): Promise<{ projects?: Project[] } | undefined> {
+  let list = declared
+  let changed = false
+  for (;;) {
+    const intent = menuIntent(await vscode.window.showQuickPick(projectsMenu(list, changed), {
+      title: 'Is this repository a monorepo, with projects of its own?',
+      placeHolder: 'Each project declared here gets its own charter, SRS and the rest, beside the root ones.',
+    }))
+    if (intent === undefined) return undefined
+    if (intent === 'done') return changed ? { projects: list } : {}
+    if (intent === 'remove') {
+      const name = await vscode.window.showQuickPick(list.map((p) => p.name), {
+        title: 'Which project leaves the list?',
+        placeHolder: 'Only the manifest changes: its folder and its documents stay where they are.',
+      })
+      if (name === undefined) return undefined
+      list = removeProject(list, name)
+      changed = true
+      continue
+    }
+    const name = await ask("The project's name, as the tracker will tag it", '', (value) => validateName(value, list))
+    if (name === undefined) return undefined
+    let path = ''
+    let refused: string | undefined
+    for (;;) {
+      const typed = await vscode.window.showInputBox({
+        title: `Where ${name.trim()} lives, relative to the repository`,
+        value: path,
+        placeHolder: 'services/api',
+        prompt: refused,
+      })
+      if (typed === undefined) return undefined
+      const added = addProject(list, { name, path: typed }, where)
+      if (added.ok) {
+        list = added.projects
+        changed = true
+        break
+      }
+      path = typed
+      refused = added.reason
+    }
+  }
+}
+
+/**
+ * Each declared project's documents, from the templates this extension
+ * carries (story sgl.2, task sgl.2.1): written where missing, never over one
+ * that exists, through the project's own files so a WSL project's land in the
+ * distro. Everything it did is said in the output; a refusal is a warning, and
+ * the manifest already written stays.
+ */
+function layOutProjectDocuments(
+  projects: Project[],
+  lang: DocsLanguage | undefined,
+  files: ProjectFiles,
+  extensionPath: string,
+  write: (lines: string[]) => void,
+): void {
+  if (projects.length === 0 || lang === undefined) return
+  const dir = carried(extensionPath, 'docs', 'agent', lang)
+  const built = projectDocuments(
+    lang,
+    (name) => { try { return readFileSync(`${dir}/${name}`, 'utf8') } catch { return null } },
+    (name) => existsSync(`${dir}/${name}`),
+  )
+  if (!built.ok) {
+    write([`configure: the projects' documents were not laid out: ${built.reason}`])
+    void vscode.window.showWarningMessage(`Configure: the projects' documents were not laid out: ${built.reason}`)
+    return
+  }
+  let report
+  try {
+    report = layOut(projects, built.docs, files, files)
+  } catch (error) {
+    write([`configure: laying out the projects' documents stopped: ${String(error)}. What was written stays; a rerun writes the rest.`])
+    void vscode.window.showWarningMessage(`Configure: laying out the projects' documents stopped: ${String(error)}`)
+    return
+  }
+  for (const rel of report.written) write([`configure: wrote ${rel}`])
+  for (const rel of report.kept) write([`configure: left ${rel} as it was: it already exists`])
+  for (const why of report.skipped) write([`configure: laid out nothing for ${why}`])
+  if (report.skipped.length > 0) {
+    void vscode.window.showWarningMessage(`Configure: no documents laid out for ${report.skipped.join('; ')}`)
+  }
 }
 
 /** Ask for the developer-global private journal, with empty selecting the outbox. */

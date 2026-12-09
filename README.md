@@ -184,6 +184,25 @@ Only package names are accepted (lower case, digits, `+`, `.` and `-`). Anything
 build before it starts, because the install runs as root. The agent cannot install packages inside
 the container, and a package installed there by hand would not survive a rebuild.
 
+A monorepo declares its projects, each with a name and a folder inside the repository.
+**Agent Container: Configure** asks for them and checks each folder where the project lives:
+
+```json
+{
+  "projects": [
+    { "name": "api", "path": "services/api" },
+    { "name": "web", "path": "apps/web" }
+  ]
+}
+```
+
+A name is lowercase letters, digits and hyphens. A path that leaves the repository, through `..`
+or a link, is refused, as is one declared twice. Removing a project changes only the manifest.
+
+Configure then lays out each project's own `docs/`: `CHARTER.md`, `SRS/README.md`,
+`CONVENTIONS.md` and `PLANNING/README.md`, from the templates, in the language it asks for once
+and records as `"docsLanguage"`. A document that already exists is never overwritten.
+
 ## Stacks
 
 `android` · `cpp` · `dotnet` · `golang` · `java` · `node` · `php` · `python` · `ruby` · `rust`

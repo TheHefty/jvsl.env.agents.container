@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { newProjectId } from '../build/devcontainer.ts'
+import type { Project } from './projects.ts'
+import type { DocsLanguage } from './documents.ts'
 import type { GithubApp } from './github-app.ts'
 
 /**
@@ -56,6 +58,17 @@ export interface Answers {
    * the one it named (debt hjx), and the key on the host is left alone.
    */
   githubApp?: GithubApp | null
+  /**
+   * A monorepo's projects (story sgl.1, task sgl.1.1). Absent means not asked,
+   * or kept as it is, and the manifest keeps what it had; an empty list
+   * removes the key.
+   */
+  projects?: Project[]
+  /**
+   * The language a monorepo's project documents are laid out in (task
+   * sgl.2.1). Absent means not asked, and the manifest keeps what it had.
+   */
+  docsLanguage?: DocsLanguage
 }
 
 /**
@@ -178,7 +191,7 @@ export function nextManifest(
   answers: Answers,
   knownStacks: readonly string[],
 ): Record<string, unknown> {
-  const owned = new Set<string>([...knownStacks, 'limits', 'beads', 'githubApp'])
+  const owned = new Set<string>([...knownStacks, 'limits', 'beads', 'projects', 'docsLanguage', 'githubApp'])
   const next: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(current)) {
     if (!owned.has(key)) next[key] = value
@@ -193,6 +206,17 @@ export function nextManifest(
   // **Kept when not asked** (story d27.1): a skipped question loses nothing.
   const beads = answers.beads ?? current['beads'] === true
   if (beads) next.beads = true
+  // A monorepo's projects (task sgl.1.1), after beads, where an answer first
+  // writes them, so a rerun that keeps them does not move them: kept is copied
+  // as it was, an empty list drops the key.
+  if (answers.projects !== undefined) {
+    if (answers.projects.length > 0) next.projects = answers.projects.map(({ name, path }) => ({ name, path }))
+  } else if (current['projects'] !== undefined) {
+    next.projects = current['projects']
+  }
+  // Beside the projects, kept when not asked (task sgl.2.1).
+  const docsLanguage = answers.docsLanguage ?? current['docsLanguage']
+  if (docsLanguage !== undefined) next.docsLanguage = docsLanguage
   // Last, where a yes first writes it, so a rerun that keeps it does not move
   // it: a no leaves the manifest byte for byte as it was (task d9f.1.1). The
   // path and the two IDs, never the key.
