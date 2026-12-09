@@ -231,6 +231,9 @@ pessoa depurando às três da manhã descobre por que parou.
 - **Um épico por tema, decomposto em estórias na SRS.** O épico é nomeado lá e cada estória em que
   ele se quebra é listada sob ele. É isso que impede uma estória de ser escrita para uma mudança
   que ninguém saberia situar, e uma release de ser montada com mudanças que ninguém acordou.
+- **Num monorepo, cada projeto declarado carrega a própria cadeia**, ao lado da cadeia da raiz
+  para o todo. Onde cada documento fica, e o que as cerimônias ainda leem da raiz, está em
+  "Os projetos de um monorepo", em [Fluxo de trabalho](WORKFLOW.md).
 - **A ordem é termo de abertura, SRS, convenções, épico, estória com seus cenários, task, código — e todo elo é
   um gate.** Cada um é acordado com o usuário antes de o próximo ser escrito. Os gates são baratos e
   todo um deles sustenta: um desenho fechado depois que o código existe é uma justificativa, e

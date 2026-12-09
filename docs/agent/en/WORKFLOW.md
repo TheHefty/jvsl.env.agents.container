@@ -142,6 +142,29 @@ is, as "The work tracker" in [Rules](RULES.md) says.
   and its acceptance criteria and the file change together, in the same pull request, for the
   reason "A story's scenarios and its `OVERVIEW.md` change together" gives in [Rules](RULES.md).
 
+### A monorepo's projects
+
+A monorepo holding several projects that solve different problems keeps one chain for the whole and
+one for each project. Where each document lives is this:
+
+- **A project is declared, never guessed.** The manifest's `projects` lists each one by name and
+  path, and Configure asks for them. A folder is not a project because of its name, or because it
+  happens to hold a `docs/`.
+- **Each declared project carries its own chain under `<its path>/docs/`**: its charter, its SRS,
+  its conventions and its planning, laid out as the root's are. Configure writes them from the
+  templates, in the language the manifest records, and never overwrites one that exists. A
+  project's charter says what that project is for; its SRS holds its requirements and its threat
+  model.
+- **The root keeps the charter for the whole monorepo**, which says what the projects are together
+  and what none of them does, **and the conventions every project shares**. A convention that holds
+  in one project only goes in that project's conventions.
+- **One tracker, at the root, tagged.** Each epic carries its project's name as a label; an epic
+  about the whole monorepo carries none.
+- **What this leaves out, said so:** the ceremonies and their scripts still read the root's
+  documents. `refine-propose` checks the root's SRS for its Security section, so a story under a
+  project's epic is checked against the root's threat model; planning and refinement do not filter
+  by a project's label; and the conventions skill drafts the root's conventions only.
+
 ## The gates, and the autonomy rule
 
 Four gates look like four times the friction of the old two. They are not, because each grilling is

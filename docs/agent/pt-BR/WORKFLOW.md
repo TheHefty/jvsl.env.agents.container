@@ -148,6 +148,29 @@ como diz "O rastreador de trabalho", em [Regras](RULES.md).
   mesmo pull request, pelo motivo que "Os cenários de uma estória e seu `OVERVIEW.md` mudam
   juntos" dá em [Regras](RULES.md).
 
+### Os projetos de um monorepo
+
+Um monorepo com vários projetos que resolvem problemas diferentes mantém uma cadeia para o todo e
+uma para cada projeto. Onde cada documento fica é isto:
+
+- **Um projeto é declarado, nunca adivinhado.** O `projects` do manifesto lista cada um por nome e
+  caminho, e o Configure pergunta por eles. Uma pasta não é um projeto por causa do nome, nem
+  porque por acaso tem um `docs/`.
+- **Cada projeto declarado carrega a própria cadeia em `<caminho dele>/docs/`**: seu termo de
+  abertura, seu SRS, suas convenções e seu planejamento, dispostos como os da raiz. O Configure os
+  escreve a partir dos templates, no idioma que o manifesto registra, e nunca sobrescreve um que
+  exista. O termo de abertura de um projeto diz para que esse projeto serve; o SRS dele guarda os
+  requisitos e o modelo de ameaças dele.
+- **A raiz guarda o termo de abertura do todo**, que diz o que os projetos são juntos e o que
+  nenhum deles faz, **e as convenções que todos os projetos compartilham**. Uma convenção que vale
+  só para um projeto vai nas convenções desse projeto.
+- **Um rastreador, na raiz, com tags.** Cada épico leva o nome do seu projeto como label; um épico
+  sobre o monorepo inteiro não leva nenhum.
+- **O que isto deixa de fora, dito:** as cerimônias e seus scripts continuam lendo os da raiz.
+  O `refine-propose` confere a seção de Segurança no SRS da raiz, então uma estória sob o épico de
+  um projeto é conferida contra o modelo de ameaças da raiz; o planejamento e o refinamento não
+  filtram pela label de um projeto; e a skill de convenções rascunha só as convenções da raiz.
+
 ## Os gates, e a regra de autonomia
 
 Quatro gates parecem quatro vezes o atrito dos dois antigos. Não são, porque cada grilling é
