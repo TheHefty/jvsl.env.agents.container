@@ -143,9 +143,62 @@ test('every task, and every agreed story and debt, is in exactly one place in it
   for (const item of ITEMS) assert.equal(column(all, item.id).length, 1, `all: ${item.id}`)
 })
 
-test('All items keeps today\'s six columns', () => {
+test('All items has Awaiting verification right after In progress; Epics keeps its six columns', () => {
   const v = boardView(ITEMS, 'all')
-  assert.deepEqual(v.lanes[0]?.columns.map((c) => c.title), ['Proposals', 'Open', 'In progress', 'Blocked', 'Deferred', 'Closed'])
+  assert.deepEqual(v.lanes[0]?.columns.map((c) => c.title),
+    ['Proposals', 'Open', 'In progress', 'Awaiting verification', 'Blocked', 'Deferred', 'Closed'])
+  assert.deepEqual(boardView(ITEMS, 'epics').lanes[0]?.columns.map((c) => c.title),
+    ['Proposals', 'Open', 'In progress', 'Blocked', 'Deferred', 'Closed'])
+})
+
+// --- All items: what waits on verification (story 0px.1) ---
+
+test('a story whose tasks are done waits in its own column, and is not in Open', () => {
+  const v = boardView(ITEMS, 'all')
+  assert.deepEqual(column(v, 's-verify'), ['awaiting_verification'])
+})
+
+test('a story with work left stays in Open, and one whose only done task was rejected too', () => {
+  const v = boardView(ITEMS, 'all')
+  for (const id of ['s-loose', 's-rejected', 's-proposed-task', 's-none']) assert.deepEqual(column(v, id), ['open'], id)
+})
+
+test('only stories and debts await verification: never a task, an epic or a proposal', () => {
+  const v = boardView(ITEMS, 'all')
+  assert.deepEqual(ids(v, 'awaiting_verification'), ['s-verify'])
+})
+
+test('an epic or a task with closed tasks under it does not await verification', () => {
+  const items = parseExport([
+    line({ id: 'e1', title: 'Epic with a task under it', status: 'open', issue_type: 'epic' }),
+    line({ id: 'te', title: 'Done under the epic', status: 'closed', issue_type: 'task', close_reason: 'Merged in #1', dependencies: [child('te', 'e1')] }),
+    line({ id: 'tp', title: 'A task with a subtask', status: 'open', issue_type: 'task' }),
+    line({ id: 'ts', title: 'Done subtask', status: 'closed', issue_type: 'task', close_reason: 'Merged in #2', dependencies: [child('ts', 'tp')] }),
+    '',
+  ].join('\n'))
+  const v = boardView(items, 'all')
+  assert.deepEqual(ids(v, 'awaiting_verification'), [])
+  assert.deepEqual(column(v, 'e1'), ['open'])
+  assert.deepEqual(column(v, 'tp'), ['open'])
+})
+
+test('a blocked story whose work is done waits on its verification, and a closed one stays closed', () => {
+  const items = parseExport([
+    line({ id: 'e1', title: 'Epic', status: 'open', issue_type: 'epic' }),
+    line({ id: 'x', title: 'The blocker', status: 'open', issue_type: 'feature', dependencies: [child('x', 'e1')] }),
+    line({ id: 's', title: 'Blocked, built', status: 'open', issue_type: 'feature', dependencies: [child('s', 'e1'), blocks('s', 'x')] }),
+    line({ id: 't', title: 'Built it', status: 'closed', issue_type: 'task', close_reason: 'Merged in #1', dependencies: [child('t', 's')] }),
+    line({ id: 'd', title: 'A debt, fixed', status: 'blocked', issue_type: 'bug', labels: ['defect'] }),
+    line({ id: 'td', title: 'Fixed it', status: 'closed', issue_type: 'task', close_reason: 'Merged in #2', dependencies: [child('td', 'd')] }),
+    line({ id: 'c', title: 'Verified', status: 'closed', issue_type: 'feature', dependencies: [child('c', 'e1')] }),
+    line({ id: 'tc', title: 'Did it', status: 'closed', issue_type: 'task', close_reason: 'Merged in #3', dependencies: [child('tc', 'c')] }),
+    '',
+  ].join('\n'))
+  const v = boardView(items, 'all')
+  assert.deepEqual(column(v, 's'), ['awaiting_verification'])
+  assert.deepEqual(column(v, 'd'), ['awaiting_verification'])
+  assert.deepEqual(column(v, 'c'), ['closed'])
+  for (const i of items) assert.equal(column(v, i.id).length, 1, i.id)
 })
 
 // --- the Stories view and refinement's agenda agree ---
