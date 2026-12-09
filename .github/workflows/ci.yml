@@ -349,6 +349,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: opted-in projects receive ai-memory client wiring
         run: bash core/cont-init/40-ai-memory.test.sh
+      - name: codex reaches ai-memory through the bridge, with no variable carrying the token
+        run: bash core/bin/codex-mcp-bridge.test.sh
       - name: a server that will not start says so once instead of looping
         run: bash core/services/svc-ai-memory/run.test.sh
 

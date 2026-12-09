@@ -113,6 +113,16 @@ s6-setuidgid abc env HOME=/config ai-memory --data-dir "$DATA_DIR" \
 s6-setuidgid abc env HOME=/config ai-memory --data-dir "$DATA_DIR" \
     install-mcp --client codex --apply
 
+# ai-memory 3.7.2 writes codex an HTTP entry whose token comes from a variable,
+# AI_MEMORY_AUTH_TOKEN, and has no option to write anything else. Rewritten to
+# its stdio bridge, which reads the token file as Claude's does, no variable
+# carries it (debt c4s). A refusal is said and the boot goes on: codex then
+# reaches no memory, which its own MCP status shows, rather than a token.
+CODEX_CONFIG="${AI_MEMORY_CODEX_CONFIG:-/config/.codex/config.toml}"
+CODEX_BRIDGE="${AI_MEMORY_CODEX_BRIDGE:-/usr/local/lib/codex-mcp-bridge.sh}"
+s6-setuidgid abc bash "$CODEX_BRIDGE" "$CODEX_CONFIG" "$DATA_DIR" \
+    || echo "40-ai-memory: codex's ai-memory entry is not the bridge; codex has no memory until the next boot rewrites it"
+
 s6-setuidgid abc env HOME=/config ai-memory --data-dir "$DATA_DIR" \
     install-hooks --agent claude-code --apply \
     --capture-mode allowlist \

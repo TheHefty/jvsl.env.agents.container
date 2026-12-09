@@ -68,18 +68,14 @@ jail_args=(
   --env CODEX_JAILED=1
 )
 
-# Codex's MCP config refers to this variable by name. Source it from the
-# protected store file and never accept an inherited value. ai-jail 3.7.1
-# passes bwrap options through an fd, so neither launcher puts it in argv.
+# **No ai-memory token is handed in** (debt c4s). Codex reaches ai-memory
+# through the stdio bridge core/cont-init/40-ai-memory.sh writes into its
+# config, which reads the token file itself, from the store the jail maps.
+# This used to read that file and pass AI_MEMORY_AUTH_TOKEN with --env, so the
+# token sat in the environment of this wrapper, ai-jail, codex and every
+# command codex ran. An inherited value is dropped too, so no caller's reaches
+# ai-jail's own environment either.
 unset AI_MEMORY_AUTH_TOKEN
-memory_token_file="${AI_MEMORY_DATA_DIR:-/config/ai-memory}/auth-tokens/default"
-if [[ -r "$memory_token_file" && -s "$memory_token_file" ]]; then
-  AI_MEMORY_AUTH_TOKEN="$(<"$memory_token_file")"
-  if [[ -n "$AI_MEMORY_AUTH_TOKEN" ]]; then
-    export AI_MEMORY_AUTH_TOKEN
-    jail_args+=(--env AI_MEMORY_AUTH_TOKEN)
-  fi
-fi
 
 # The project is onboarded under ai-jail 3 before the launch, with the
 # arguments the launch passes; a blocker left refuses it here, named (task
