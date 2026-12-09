@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.7.0](https://github.com/TheHefty/jvsl.env.agents.container/compare/v2.6.0...v2.7.0) (2026-12-09)
+
+
+### Features
+
+* Configure declares a monorepo's projects in the manifest ([#521](https://github.com/TheHefty/jvsl.env.agents.container/issues/521)) ([#524](https://github.com/TheHefty/jvsl.env.agents.container/issues/524)) ([ebc6006](https://github.com/TheHefty/jvsl.env.agents.container/commit/ebc6006b69c0153b385ab8e35250a072dcc5d919))
+* each declared project gets its own chain of documents ([38d6182](https://github.com/TheHefty/jvsl.env.agents.container/commit/38d6182572a75dd48c30d4c3577977d301e53d71))
+* the All items view has an Awaiting verification column ([b81617f](https://github.com/TheHefty/jvsl.env.agents.container/commit/b81617f7ea3809eb9c7ca3257ab90f2ee4741403))
+* the rules say where each document of a monorepo lives ([#525](https://github.com/TheHefty/jvsl.env.agents.container/issues/525)) ([ff97ed3](https://github.com/TheHefty/jvsl.env.agents.container/commit/ff97ed3c52a25d0e528f8040cfbf5a5c6eb2d17a))
+
+
+### Bug Fixes
+
+* a verification verdict says whether its evidence is the project or a fixture, and only project evidence closes an item ([#518](https://github.com/TheHefty/jvsl.env.agents.container/issues/518)) ([ac8f966](https://github.com/TheHefty/jvsl.env.agents.container/commit/ac8f966307dff1adb391f34708cb45fa9dfa6f93))
+* codex reaches ai-memory through the stdio bridge, and no variable carries its token ([#520](https://github.com/TheHefty/jvsl.env.agents.container/issues/520)) ([36b48cc](https://github.com/TheHefty/jvsl.env.agents.container/commit/36b48ccb7bf9fd9d3b8bdd1b6a04686ac898e9af))
+* Configure can remove a project's GitHub App, leaving its key on the host ([#519](https://github.com/TheHefty/jvsl.env.agents.container/issues/519)) ([59b8807](https://github.com/TheHefty/jvsl.env.agents.container/commit/59b8807e5504cffe588eeda287d287b28151b7c7))
+* the extension's icon is an agent inside a container, rendered from a committed SVG ([#517](https://github.com/TheHefty/jvsl.env.agents.container/issues/517)) ([8cfaef6](https://github.com/TheHefty/jvsl.env.agents.container/commit/8cfaef6eda17e1dd6990ff0a76f11b2f84289936))
+
 ## [2.6.0](https://github.com/TheHefty/jvsl.env.agents.container/compare/v2.5.0...v2.6.0) (2026-12-06)
 
 
