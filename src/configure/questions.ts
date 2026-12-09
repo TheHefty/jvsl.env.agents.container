@@ -52,9 +52,10 @@ export interface Answers {
   journalRepository?: string
   /**
    * The GitHub App the agent acts as (task d9f.1.1). Absent means no, or not
-   * asked, and the manifest keeps whatever App it already named.
+   * asked, and the manifest keeps whatever App it already named; null removes
+   * the one it named (debt hjx), and the key on the host is left alone.
    */
-  githubApp?: GithubApp
+  githubApp?: GithubApp | null
 }
 
 /**
@@ -195,7 +196,9 @@ export function nextManifest(
   // Last, where a yes first writes it, so a rerun that keeps it does not move
   // it: a no leaves the manifest byte for byte as it was (task d9f.1.1). The
   // path and the two IDs, never the key.
-  if (answers.githubApp !== undefined) {
+  if (answers.githubApp === null) {
+    // Removed (debt hjx): not carried over, so the next build binds no key.
+  } else if (answers.githubApp !== undefined) {
     const { appId, installationId, keyPath } = answers.githubApp
     next.githubApp = { appId, installationId, keyPath }
   } else if (current['githubApp'] !== undefined) {

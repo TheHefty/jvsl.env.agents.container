@@ -83,3 +83,33 @@ export function readGithubApp(manifest: string | null): GithubApp | undefined {
     return undefined
   }
 }
+
+/**
+ * The answers to Configure's GitHub App question (debt hjx, task hjx.1). The
+ * project's current state comes first, so a rerun keeps it by taking the first;
+ * removing is offered only for an App already named, and never first.
+ */
+export function githubAppChoices(named: boolean): string[] {
+  return named ? ['Yes (as it is)', 'Name another App', 'Remove it: act as me again'] : ['No (as it is)', 'Yes']
+}
+
+/** A choice back to what it does; Escape is no answer, which abandons the questions. */
+export function githubAppIntent(choice: string | undefined): 'keep' | 'name' | 'remove' | undefined {
+  if (choice === undefined) return undefined
+  if (choice.startsWith('Remove')) return 'remove'
+  if (choice === 'Yes' || choice === 'Name another App') return 'name'
+  return 'keep'
+}
+
+/**
+ * What Configure says when an App is removed: the key on the host is the
+ * developer's, and is left where it is, so the line names it. Undefined when
+ * the manifest named no App.
+ */
+export function removedAppNotice(current: Record<string, unknown>): string | undefined {
+  const app = current['githubApp']
+  if (app === undefined) return undefined
+  const keyPath = app !== null && typeof app === 'object' && 'keyPath' in app && typeof app.keyPath === 'string' ? app.keyPath : undefined
+  const key = keyPath === undefined ? 'Its key file, if any, was not touched.' : `Its key is still at ${keyPath}, untouched: it is yours to keep or delete.`
+  return `removed the GitHub App from the manifest; the next container binds no key and the agent acts on GitHub as the owner. ${key}`
+}
